@@ -8,6 +8,7 @@ import nl.saxion.game.eclosion.ui.ClickEffect;
 import nl.saxion.game.eclosion.ui.CollectionMenu;
 import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.game.eclosion.ui.DialogueLine;
+import nl.saxion.game.eclosion.ui.Hud;
 import nl.saxion.game.eclosion.ui.PauseMenu;
 import nl.saxion.gameapp.GameApp;
 import nl.saxion.gameapp.screens.ScalableGameScreen;
@@ -115,6 +116,7 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             GameApp.addTexture(portrait, "textures/portraits/" + portrait + ".png");
         }
         DialogueBox.loadAssets();
+        Hud.loadAssets();              // day + "[I] Collection" (Dawon)
         Sfx.load();
         if (music() != null) {
             Bgm.play(music(), MUSIC_VOLUME);   // the same music keeps going from room to room
@@ -438,6 +440,10 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         // No "E" hint on screen: the player has to think of pressing E themselves.
         // When Ageha really stands behind the box, his inner voice is shown at the top instead.
         dialogue.keepClearOf(ageha.x, ageha.y, ageha.width(), getWorldWidth());
+        // the day (top left) and "[I] Collection" (bottom right), hidden while anything else is on screen (Dawon)
+        boolean hudVisible = !dialogue.isActive() && !overlayOpen() && !collection.isOpen()
+                && !pauseMenu.isOpen() && !agehaHidden && !travel.busy();
+        Hud.render(delta, getWorldWidth(), getWorldHeight(), hudVisible);
         dialogue.render(getWorldWidth(), getWorldHeight());
         renderOverlay();
         collection.render(getWorldWidth(), getWorldHeight());
@@ -542,6 +548,7 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             prop.dispose();
         }
         DialogueBox.disposeAssets();
+        Hud.disposeAssets();
         light.dispose();
         night.dispose();
     }

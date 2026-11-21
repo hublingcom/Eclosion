@@ -37,6 +37,12 @@ public class ScreenFader {
         alpha = 1;
     }
 
+    /** Clear at once: no fade, no black (used when a cutscene is skipped). */
+    public void clear() {
+        state = State.NONE;
+        alpha = 0;
+    }
+
     public boolean busy() {
         return state != State.NONE;
     }
