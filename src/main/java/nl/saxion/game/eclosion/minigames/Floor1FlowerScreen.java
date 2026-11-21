@@ -10,8 +10,11 @@ import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.game.eclosion.ui.ClickEffect;
+import nl.saxion.game.eclosion.ui.DialogueBox;
+import nl.saxion.game.eclosion.ui.ItemPopup;
 import nl.saxion.game.eclosion.ui.PixelFont;
 import nl.saxion.game.eclosion.ui.ScreenFader;
 import nl.saxion.gameapp.GameApp;
@@ -160,6 +163,8 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
     int missed = 0;
     boolean passed = false;
     boolean gotItem = false;
+    final ItemPopup itemPopup = new ItemPopup();   // "memory item found" panel (Dawon's item system)
+    boolean showingItem = false;                    // the panel is open; when it closes: back to the hall
 
     // pentatonic scale -> every caught flower plays the next note (a little melody)
     static final float[] NOTE_PITCHES = {1.0f, 1.125f, 1.25f, 1.5f, 1.667f, 2.0f};
@@ -187,6 +192,7 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
         // the game's own sounds: soft glass chime (Kenney, CC0) and
         // "PS2 horror / mystery ambient theme" (Tarush Singhal, CC0) as music
         GameApp.addSound("catch", "audio/sfx_catch.wav");
+        DialogueBox.loadAssets();   // the fonts of the item panel
         flowerTexture = new Texture(Gdx.files.internal("textures/minigame1/flower.png"), true);   // with mipmaps:
         flowerTexture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear); // drawn small, clean
         for (int i = 1; i <= BLOOD_FRAMES; i++) {
@@ -221,6 +227,7 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
 
         GameApp.enableTransparency();
         state = State.INTRO;
+        showingItem = false;
         resetRound();
     }
 
@@ -266,6 +273,17 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
             return;
         }
 
+        if (showingItem) {                 // the item panel: when it closes, back to the hall
+            itemPopup.update(delta);
+            if (!itemPopup.isOpen()) {
+                backToHall();
+                return;
+            }
+            draw();
+            itemPopup.render(getWorldWidth(), getWorldHeight());
+            return;
+        }
+
         if (state == State.INTRO) {
             if (confirmPressed()) {
                 resetRound();
@@ -275,8 +293,12 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
             updatePlaying(delta);
         } else if (state == State.RESULT) {
             if (confirmPressed()) {
-                if (passed) {
-                    // TODO: save gotItem somewhere global (photo piece) before switching
+                if (passed && gotItem) {
+                    // the memory item: into the collection (I), and the "memory item found" panel first
+                    Items.give(Items.HAIR_TIE);
+                    itemPopup.open(Items.HAIR_TIE);
+                    showingItem = true;
+                } else if (passed) {
                     backToHall();
                     return;
                 } else {
@@ -763,6 +785,7 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
         GameApp.disposeFont("f1_mid");
         GameApp.disposeFont("f1_small");
         GameApp.disposeSound("catch");
+        DialogueBox.disposeAssets();
         flowerTexture.dispose();
         for (int i = 1; i <= BLOOD_FRAMES; i++) {
             GameApp.disposeTexture(bloodFrame(i));

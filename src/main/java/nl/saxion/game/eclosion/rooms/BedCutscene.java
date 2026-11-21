@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.game.eclosion.ui.DialogueLine;
+import nl.saxion.game.eclosion.ui.NightClock;
 import nl.saxion.game.eclosion.ui.ScreenFader;
 import nl.saxion.gameapp.GameApp;
 
@@ -339,7 +340,7 @@ class BedCutscene {
             picture(AWAKE), waitFor(1.2f),
             picture(HALF_OPEN), waitFor(0.7f),                   // he slowly closes his eyes
             picture(ASLEEP), waitFor(1.4f),
-            sleep(),                                             // black: the night passes
+            sleep(),                                             // black: the clock races through the night (NightClock)
             waitFor(1.2f),                                       // morning, still asleep
             picture(HALF_OPEN), waitFor(0.5f),                   // he slowly opens his eyes
             picture(AWAKE), waitFor(1.0f),
@@ -393,6 +394,8 @@ class BedCutscene {
     // ---------- state ----------
     private final Room room;
     private final ScreenFader fader = new ScreenFader();
+    private final NightClock clock = new NightClock();   // the night passing (Dawon), during sleep()
+    private boolean clockDone = false;
     private final Random shake = new Random();
     private final GlyphLayout layout = new GlyphLayout();
 
@@ -414,6 +417,12 @@ class BedCutscene {
     private float dreamMix = 0;              // 0 = dreamBefore, 1 = dreamShown
     private float floodAlpha = 0;
     private float darkness = 0;              // 0 = the room, 1 = all black (while the words are shown)
+    private boolean nightCounted = false;    // the NightClock already moved the day on in this cutscene
+    private float skipHeld = 0;              // seconds the skip key has been held down
+
+    // ---------- skipping (Dawon): hold Tab to jump to the end of the cutscene (handy when testing) ----------
+    private static final int SKIP_KEY = Input.Keys.TAB;
+    private static final float SKIP_HOLD = 0.7f;             // seconds to hold it (a short press does nothing)
 
     BedCutscene(Room room) {
         this.room = room;
@@ -445,6 +454,8 @@ class BedCutscene {
         stopSounds();
         dreamShown = null;
         dreamBefore = null;
+        nightCounted = false;
+        skipHeld = 0;
         nextStep();
     }
 
@@ -468,6 +479,16 @@ class BedCutscene {
     void update(float delta) {
         if (!playing) {
             return;
+        }
+        // hold Tab: skip to the end (not while the text box waits for the player: Enter closes that one)
+        if (!waitingForText && Gdx.input.isKeyPressed(SKIP_KEY)) {
+            skipHeld += delta;
+            if (skipHeld >= SKIP_HOLD) {
+                skipToEnd();
+                return;
+            }
+        } else {
+            skipHeld = 0;
         }
         if (blackout != null) {
             updateBlackout(delta);
@@ -520,6 +541,8 @@ class BedCutscene {
             GameApp.disableTransparency();
         }
         fader.render(worldW, worldH);
+        clock.render(worldW, worldH);            // only while the night is passing
+        drawSkipHint(worldW);
     }
 
     /** Grenze Gotisch for the words; call when the room is shown. */
@@ -561,6 +584,71 @@ class BedCutscene {
             texture.dispose();
         }
         dreamTextures.clear();
+    }
+
+    /**
+     * Jumps to the end of the cutscene, as if all of it was played: the night is counted (the day goes on) if it
+     * still had to pass, the morning comes, and Ageha stands next to his bed. Sounds and pictures stop at once.
+     */
+    void skipToEnd() {
+        boolean nightStillToCome = false, morningStillToCome = false;
+        int from = Math.max(0, stepIndex);
+        for (int i = from; i < script.length; i++) {
+            Kind k = script[i].kind();
+            if (k == Kind.SLEEP && !nightCounted) nightStillToCome = true;
+            if (k == Kind.SLEEP || k == Kind.MORNING) morningStillToCome = true;
+        }
+        if (nightStillToCome) {
+            if (clock.isRunning()) {
+                clock.skipToEnd();               // the clock was racing: it moves the day on itself
+            } else {
+                NightClock.day++;                // the clock didn't start yet: move the day on here
+            }
+            nightCounted = true;
+        }
+        if (morningStillToCome) {
+            room.nightIsOver();
+        }
+        room.outOfBed();
+        stopSounds();
+        dreamShown = null;
+        dreamBefore = null;
+        dreamMix = 0;
+        floodText = null;
+        floodCount = 0;
+        darkness = 0;
+        charcoal = 0;
+        blackout = null;
+        waitingForText = false;
+        skipHeld = 0;
+        stepIndex = script.length;
+        playing = false;
+        fader.clear();                           // straight back to the room (no black left over)
+    }
+
+    /** Bottom right while a cutscene plays: "Hold TAB to skip", with a small bar that fills while it is held. */
+    private void drawSkipHint(float worldW) {
+        if (!playing || waitingForText) {
+            return;
+        }
+        float k = Math.min(1f, skipHeld / SKIP_HOLD);
+        float x = worldW - 30, y = 32;
+        GameApp.enableTransparency();
+        GameApp.startSpriteRendering();
+        BitmapFont font = GameApp.getFont(DialogueBox.TEXT_FONT);
+        String text = "Hold TAB to skip";
+        layout.setText(font, text);
+        font.setColor(0.85f, 0.83f, 0.8f, 0.55f + 0.45f * k);
+        font.draw(GameApp.getSpriteBatch(), layout, Math.round(x - layout.width), Math.round(y + layout.height / 2 + 6));
+        font.setColor(Color.WHITE);
+        GameApp.endSpriteRendering();
+        if (k > 0) {
+            GameApp.startShapeRenderingFilled();
+            GameApp.drawRect(x - layout.width, y - 12, layout.width, 3, new Color(1, 1, 1, 0.2f));
+            GameApp.drawRect(x - layout.width, y - 12, layout.width * k, 3, new Color(0.85f, 0.83f, 0.8f, 0.9f));
+            GameApp.endShapeRendering();
+        }
+        GameApp.disableTransparency();
     }
 
     // ---------- going through the steps ----------
@@ -614,6 +702,7 @@ class BedCutscene {
                 }
                 case LIE_DOWN, SLEEP, STAND_UP -> {
                     blackout = step.kind();
+                    clockDone = false;
                     fader.blackTime = switch (step.kind()) {
                         case SLEEP -> NIGHT_PASSING;
                         case LIE_DOWN -> LYING_DOWN;
@@ -640,6 +729,18 @@ class BedCutscene {
     private void updateBlackout(float delta) {
         fader.update(delta);
         if (fader.isDoneFadingOut()) {
+            // while it is black after he fell asleep, the clock races through the night (Dawon)
+            if (blackout == Kind.SLEEP && !clockDone) {
+                if (!clock.isRunning()) {
+                    clock.start();
+                }
+                clock.update(delta);
+                if (clock.isRunning()) {
+                    return;
+                }
+                clockDone = true;
+                nightCounted = true;
+            }
             switch (blackout) {
                 case LIE_DOWN -> room.lieDown();
                 case SLEEP -> room.nightIsOver();

@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Rectangle;
 import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.ui.ClickEffect;
+import nl.saxion.game.eclosion.ui.CollectionMenu;
 import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.game.eclosion.ui.DialogueLine;
 import nl.saxion.game.eclosion.ui.PauseMenu;
@@ -86,6 +87,7 @@ public abstract class ExploreScreen extends ScalableGameScreen {
     // ---------- music and the pause menu ----------
     private static final float MUSIC_VOLUME = 0.3f;          // floor theme volume
     private final PauseMenu pauseMenu = new PauseMenu();
+    private final CollectionMenu collection = new CollectionMenu();   // I / Tab: the memory items (Dawon)
 
     // ---------- setting up ----------
     protected ExploreScreen(String textureName, String imagePath, float imgW, float imgH) {
@@ -383,6 +385,9 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             } else if (result == PauseMenu.Result.QUIT) {
                 GameApp.quit();
             }
+        } else if (collection.isOpen()) {
+            stopWalking();                  // the game stands still while the collection is open
+            collection.update(getMouseX(), getMouseY());
         } else if (overlayOpen()) {
             stopWalking();
             updateOverlay(delta);
@@ -395,6 +400,9 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         } else if (GameApp.isKeyJustPressed(Input.Keys.ESCAPE)) {
             stopWalking();
             pauseMenu.open(getMouseX(), getMouseY());   // Esc while walking around: the pause menu
+        } else if (CollectionMenu.toggleKey()) {
+            stopWalking();
+            collection.open(getMouseX(), getMouseY());  // I / Tab while walking around: the collection
         } else {
             walkAround(delta);
         }
@@ -432,6 +440,7 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         dialogue.keepClearOf(ageha.x, ageha.y, ageha.width(), getWorldWidth());
         dialogue.render(getWorldWidth(), getWorldHeight());
         renderOverlay();
+        collection.render(getWorldWidth(), getWorldHeight());
         pauseMenu.render(getWorldWidth(), getWorldHeight());
         travel.render(getWorldWidth(), getWorldHeight());
         ClickEffect.updateAndDraw(getMouseX(), getMouseY());   // little white circle where you click
