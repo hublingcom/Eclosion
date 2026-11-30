@@ -18,7 +18,8 @@ IntelliJ's default JDK is newer (Gradle 8.12 does not run on JDK 25).
 gradlew run
 ```
 
-The game starts on the title screen: **any key → New Game** → the opening cutscene in Ageha's room.
+The game starts on the title screen: **any key → New Game** → the opening cutscene in Ageha's room
+(first the dream, then the room).
 If fullscreen was switched on in the settings, the game opens in fullscreen straight away.
 
 ## Controls
@@ -35,7 +36,7 @@ If fullscreen was switched on in the settings, the game opens in fullscreen stra
 
 ```
 TitleScreen ──New Game──► AgehaRoomScreen
-                            1. opening cutscene (asleep → words → wakes up → stands by the bed)
+                            1. opening cutscene (four cards → knocks, he sleeps → words → quicker knocks wake him → stands by the bed)
                             2. first time at the door: Niri is there ("Follow me to the main hall")
                             3. after that the door leads out
                                    │ door (E)
@@ -60,11 +61,11 @@ TitleScreen ──New Game──► AgehaRoomScreen
 
 | Package | What is in it |
 |---|---|
-| `explore` | The walking engine. **`ExploreScreen`** is the base class of every place Ageha walks around in: movement, click-to-walk, collision, light, night, items (E), doors and exits, other characters (standing or walking, fading in and out), drawing in depth order, pause menu. Helpers: `WalkGrid` (A* path finding for click-to-walk), `RoomOutline` (the black outside the room can't be clicked), `RoomLight` (characters take the colour of the floor light; lamps), `TimeOfDay` (day or night), `Npc`, `Prop`, `Interactable`. |
+| `explore` | The walking engine. **`ExploreScreen`** is the base class of every place Ageha walks around in. It is put together from one class per mechanic (see "Using the mechanics in your own screen" below): `RoomPicture`, `CollisionMap`, `AgehaWalker`, `WalkAnimation`, `Footsteps`, `ClickToWalk` (+ `WalkGrid`, A* path finding), `RoomOutline`, `Interactions` (+ `Interactable`), `ExitZones`, `ScreenTravel`, `Npc`, `WalkUpToTalk`, `Prop`, `DepthSorter`, `FootShadow`, `RoomLight`, `NightShade`, `TimeOfDay`. |
 | `rooms` | The places: `AgehaRoomScreen` (+ Niri at the door, the bed, the safe keypad), `BedCutscene` (the opening of the game and going to sleep, both in Ageha's bed), `CorridorScreen`, `MainHallScreen` (+ Bluma and the minigame options). |
 | `ui` | `DialogueBox` + `DialogueLine` (the text box with portraits, typing, voices, choices), `TitleScreen`, `PauseMenu`, `Settings` (saved volumes/fullscreen), `SafeKeypad`, `ScreenFader`, `ClickEffect`, `PixelFont`. |
 | `audio` | `Sfx` (all sound effects) and `Bgm` (background music, keeps playing from room to room). |
-| `minigames` | `Floor1FlowerScreen` + `Flower` ("Queen of the Night", made by **Dawon**) and `MiniGame2` ("Find the odd colour", made by **Giang**), both adapted to this game (see the comment at the top of each file). |
+| `minigames` | `Floor1FlowerScreen` + `Flower` + `Knife` ("Queen of the Night", made by **Dawon**; now with the red night flower picture, and knives instead of withered flowers: clean ones fall fast from the top, alone or in a sweep from one side to the other with a gap, bloody ones spread slowly in a two-armed spiral; some fly in diagonally from a top corner; Ageha has 100 health, each knife takes 10 with a blood splash and a stab sound; now and then a wine bottle falls that gives 20 health back; Ageha is smaller here and knives only hit his body; no helper ghost) and `MiniGame2` ("Find the odd colour", made by **Giang**), both adapted to this game (see the comment at the top of each file). |
 
 ## Making a new place
 
@@ -109,24 +110,177 @@ Other tools in `ExploreScreen`:
 | `addMovingNpc` / `addNiri`, `showNpcAtImage`, `moveNpcToward`, `fadeNpcIn/Out`, `hideNpc` | a character that comes and goes and walks around |
 | `overlayOpen`, `updateOverlay`, `renderOverlay`, `onTextFinished` | hooks for your own scenes (Ageha can't walk while `overlayOpen()` is true) |
 | `agehaHidden`, `showAgehaWalking` | for cutscenes that hide Ageha or move him themselves |
+| `ageha` (`ageha.x`, `ageha.y`, `ageha.facing`) | Ageha himself (an `AgehaWalker`): bottom-left of his sprite and the way he looks |
+| `arrivedFrom()` | the name of the screen Ageha just came from (in `placePlayer`, to put him at the right door) |
 | `music()` | the music of the place (`null` = quiet) |
+
+## Using the mechanics in your own screen
+
+Every mechanic of `ExploreScreen` is its own class in `nl.saxion.game.eclosion.explore`, so you can use
+for example only "Ageha walking" in your own screen or branch, without `ExploreScreen`.
+Each class has a short usage example at the top of its file (open it in IntelliJ, or Ctrl+Q on the class name).
+
+| Mechanic | Class | What it does |
+|---|---|---|
+| Room picture | `RoomPicture` | Loads and draws the room picture; `imageRect(...)` turns image pixels (Krita) into world units |
+| Walkable floor, collision | `CollisionMap` | Floor, extra floor (hallways), stairs, solids; `canStandAt(...)` for the feet |
+| Ageha walking (keyboard) | `AgehaWalker` | Position, facing, WASD/arrows with soft speed-up and stop, sliding along furniture, corner help, drawing |
+| Walk animation | `WalkAnimation` | Which walk frame (1-2-3-2) and the small bob, from the distance walked; loads the 12 frames |
+| Footsteps | `Footsteps` | A carpet or stair step sound each time a foot comes down (used by `AgehaWalker`) |
+| Click to walk | `ClickToWalk` | Left click: finds a way around furniture (A*, `WalkGrid`) and walks it |
+| Clicks on the black | `RoomOutline` | The black around the room: clicks there are ignored |
+| Looking at things with E | `Interactions` | Items (first time / again texts) and special things (doors, keypads); E at the nearest one in reach |
+| Ways out | `ExitZones` | Walking into a zone goes to another screen (or "not made yet": Ageha steps back) |
+| Doors, fading between places | `ScreenTravel` | Fade out, door / transition sound, switch screen, fade in; `arrivedFrom()` |
+| Other characters | `Npc` | Standing or walking characters, fading in and out, sized to Ageha, lit by the room |
+| Walking up before talking | `WalkUpToTalk` | Ageha walks next to a character, they face each other, the talk starts |
+| Furniture over Ageha | `Prop` | A cut-out of the furniture that is drawn over a character behind it |
+| Depth order | `DepthSorter` | Draws characters and props back to front |
+| Shadow under the feet | `FootShadow` | The soft dark oval under a character |
+| Room light | `RoomLight` | Characters take the colour of the floor light and lamps |
+| Night | `NightShade`, `TimeOfDay` | Dark shade over the place at night, lighter around lamps; day or night for the whole house |
+| Text box, fading, pause menu | `ui.DialogueBox`, `ui.ScreenFader`, `ui.PauseMenu` | These were already separate classes |
+
+A small test screen with Ageha walking (keyboard + click), and a desk he can't walk through and can look at with E:
+
+```java
+package nl.saxion.game.eclosion.rooms;   // or your own package
+
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.math.Rectangle;
+import nl.saxion.game.eclosion.audio.Sfx;
+import nl.saxion.game.eclosion.explore.AgehaWalker;
+import nl.saxion.game.eclosion.explore.ClickToWalk;
+import nl.saxion.game.eclosion.explore.CollisionMap;
+import nl.saxion.game.eclosion.explore.FootShadow;
+import nl.saxion.game.eclosion.explore.Interactions;
+import nl.saxion.game.eclosion.explore.RoomPicture;
+import nl.saxion.game.eclosion.ui.DialogueBox;
+import nl.saxion.gameapp.GameApp;
+import nl.saxion.gameapp.screens.ScalableGameScreen;
+
+public class MyTestScreen extends ScalableGameScreen {
+    private final RoomPicture picture = new RoomPicture("ageha_room", "textures/rooms/ageha_room.png", 1670, 942);
+    private final CollisionMap map = new CollisionMap();
+    private final AgehaWalker ageha = new AgehaWalker(98);       // his height in this picture
+    private final Interactions things = new Interactions();
+    private final DialogueBox dialogue = new DialogueBox();
+    private final ClickToWalk clicks;
+
+    public MyTestScreen() {
+        super(1280, 720);
+        map.floor = picture.imageRect(396, 298, 892, 405);       // all numbers: pixels of the picture
+        Rectangle desk = picture.imageRect(845, 290, 202, 95);
+        map.solids.add(desk);                                    // can't walk through it
+        things.addItem("Desk", desk,
+                Interactions.lines("My desk."),                  // first time
+                Interactions.lines("Still my desk."));           // after that
+        clicks = new ClickToWalk(map, ageha.width(), picture);   // after the map is filled in
+    }
+
+    @Override
+    public void show() {
+        picture.load();
+        ageha.loadSprites();
+        DialogueBox.loadAssets();
+        Sfx.load();
+        Rectangle start = picture.imageRect(944, 672, 0, 0);
+        ageha.placeFeetAt(start.x, start.y, "up");
+    }
+
+    @Override
+    public void render(float delta) {
+        super.render(delta);
+        if (dialogue.isActive()) {
+            dialogue.update(delta, getMouseX(), getMouseY());    // no walking while the text is shown
+            ageha.stop();
+        } else {
+            if (GameApp.isButtonJustPressed(Input.Buttons.LEFT)) {
+                clicks.walkToClick(getMouseX(), getMouseY(), ageha.feetX(), ageha.feetY());
+            }
+            ageha.update(delta, map, clicks);                    // keyboard, or follow the click
+            if (things.update(ageha, dialogue)) {                // E at the desk
+                clicks.cancel();
+            }
+        }
+
+        GameApp.clearScreen("black");
+        picture.render();
+        FootShadow.draw(ageha.feetX(), ageha.y, ageha.width(), 0.4f);
+        GameApp.startSpriteRendering();
+        ageha.draw(null);                                        // null = no RoomLight
+        GameApp.endSpriteRendering();
+        dialogue.render(getWorldWidth(), getWorldHeight());
+    }
+
+    @Override
+    public void hide() {
+        picture.dispose();
+        ageha.disposeSprites();
+        DialogueBox.disposeAssets();
+    }
+}
+```
+
+Register it in `Main` (`GameApp.addScreen("MyTestScreen", new MyTestScreen());`) and switch to it.
+Want more? Add an `Npc` (+ `DepthSorter` to draw it in the right order), a `RoomLight`, `ExitZones` with
+`ScreenTravel`, ... - see the example at the top of each class. `ExploreScreen` itself is the full example
+of all of them together.
+
+**Good to know**
+- All positions are world units (1280 x 720, y going up). Use `picture.imageRect(...)` to take them from the picture.
+- `(ageha.x, ageha.y)` is the bottom-left of his sprite; `feetX()` / `feetY()` is the middle of his feet.
+- `draw(...)` of `AgehaWalker`, `Npc` and `Prop` must be called between `GameApp.startSpriteRendering()` and
+  `endSpriteRendering()` (or through a `DepthSorter`, which does that for you).
+- Load what you use in `show()` and dispose it in `hide()` (`loadSprites()` / `disposeSprites()`, `load()` / `dispose()`).
 
 ## The cutscenes in bed (opening, going to sleep)
 
 `rooms/BedCutscene.java` plays the scenes with Ageha in his bed. Each scene is one list of steps:
-`OPENING` (the start of the game) and `GO_TO_SLEEP` (at night, E at the bed).
+`OPENING` (the start of the game, right after New Game), `GO_TO_SLEEP` (at night, E at the bed) and `FLOWER_DREAM_NIGHT`.
+
+The opening starts with **four cards**: finished pictures (`textures/cutscenes/intro_card_1..4.png`, red chalk
+handwriting on the dark charcoal background, made by a script with the font Gaegu): "This is the very
+beginning / of a new cycle", "Hold my hand, Ageha", "It's time to leave this place behind us", "Forever". No fades: each
+card stays 4 seconds (a click / key makes it go sooner), between the cards a slide projector changes the slide
+(`sfx_slide_change`, not after the last card; the card changes exactly on its big clack and the sound ends right after), and the projector runs in the background (`sfx_projector_loop.wav`,
+a seamless 17 s loop). After the last card at once Ageha's room with the knocks on his door; he sleeps on through "Ignore it" and "Forget ###" (in the same handwriting as the cards, Gaegu), then quicker knocks wake him up and he says "...". Then at once the room and the old opening goes on
+(knocks, "Ignore it", "Forget ###", he wakes up).
+
+**The dream** (`FLOWER_DREAM_NIGHT`) plays the first night after the flower minigame, when Ageha goes to sleep
+(the minigame calls `TimeOfDay.flowerGamePlayed()`; once per game). He falls asleep, the room goes black, then pictures from
+`textures/cutscenes`: the whole drawing (never cut off) as high as the screen in the middle. Wherever the cutscene goes "black" (behind the
+dream, and behind "Forget it" in the opening) it shows a dark, cloudy charcoal picture instead (`dream_background.png`); loaded with
+mipmaps so the thin lines stay clean. The lines are typed in the gothic letters of the opening ("Forget it"), in the
+middle at the bottom (only "Wake up." trembles), over a soft dark fade (no box, no portraits); a click or Space/Enter/E shows the whole line, the next one goes on:
+
+| Picture | Text |
+|---|---|
+| `ageha_flowers_night_eyes_closed` | – |
+| `ageha_flowers_night_eyes_open` | Ageha's inner voice (pale white, no name): "Where am I?" / "I can't move my body..." |
+| `hal_upper_night_dark` (face in the dark) | Hal (dark red, under a small ###): "How long are you planning to ignore it." / "Wake up." (trembling) |
+| `hand_reaching_night` (comes in at once) | Hal, a little slower: "You murderer" |
+
+Between Ageha and Hal, and between Hal and the hand, the picture fades to black and the screen stays black for a
+moment (no music or sound in the dream).
+As soon as "You murderer" is typed (it can't be skipped) the dream ends by itself, at once (no click, no fade): it is morning, Ageha still in his bed, a knock wakes him up and he gets up. **Hal's name is
+censored**: a small ### above his line; now and then one # flickers into another mark - the same # signs
+as in "Forget ###" (the name Ageha can't remember; Hal has three letters).
+
 Steps: `picture(...)` (a bed picture), `waitFor(seconds)`, `sound(...)`, `typeText("...")`, `flood("...")`,
-`typeTextWithHashes("Forget", 3)`, `dark()` / `light()`, `say("...")` (inner voice in the text box),
+`typeTextWithHashes("Forget", 3)`, `dark()` / `black()` / `light()` / `light(seconds)`,
+`say("...")` (inner voice in the text box), `ageha("...")` / `hal("...")` / `hal("...", lettersPerSecond)` / `halTrembling("...")` (dream lines), `dream(picture, seconds)` /
+`dream(picture, fade, seconds)` / `dreamEnds()`,
 `lieDown()` (black, then he lies in bed), `sleep()` (black while the night passes) and `standUp()`
-(black, he stands next to the bed). In `GO_TO_SLEEP` a comment marks where the art and the dream cutscene
-of the minigame he played will come (not made yet).
+(black, he stands next to the bed).
 To change the order or the timing, change those lists; the speeds and colours are constants at the top of the file.
 The room only shows the bed pictures and the text box for it (`BedCutscene.Room`).
 
 ## Night
 
-`TimeOfDay` says if it is day or night in the whole house. Coming back from a minigame makes it night
-(`MainHallScreen.placePlayer`); sleeping in the bed makes it day again (`AgehaRoomScreen.nightIsOver`); a new game
+`TimeOfDay` says if it is day or night in the whole house. Coming back from a minigame that was really
+played (a round won or lost: the minigames call `TimeOfDay.minigamePlayed()`) makes it night
+(`MainHallScreen.placePlayer`); leaving a minigame with Esc before playing keeps it day; sleeping in the bed makes it day again (`AgehaRoomScreen.nightIsOver`); a new game
 starts during the day. Sleeping: black, he lies in bed and closes his eyes, black while the night passes,
 then he wakes up in the morning. At night `ExploreScreen` draws a dark shade over every place, lighter around its lamps
 (the lights added in `addLights()`); `NIGHT_DARKNESS` sets how dark it is. The corridor and the hall play
@@ -155,7 +309,7 @@ Niri has his own blip (`dialogue_blip_niri.wav`, `DialogueBox.VOICE_SOUND`). Nam
 | `textures/portraits` | Dialogue portraits. In use: `ageha_neutral`, `bluma_neutral`, `niri_laugh`, `niri_sad`. Ready for later: `ageha_eyes_closed/serious/small_smile`, `bluma_sad/surprised/worried`, `niri_happy/smile`, `hal_base` |
 | `textures/ui`, `textures/Background` | The title screen picture (`title_screen.png`), minigame 2 backgrounds |
 | `audio` | Sound effects and music – sources and licences in `audio/CREDITS.txt` |
-| `fonts` | DotGothic16 (pixel font for the text) and Grenze Gotisch (the words of the opening), both SIL Open Font License |
+| `fonts` | DotGothic16 (pixel font for the text) and Grenze Gotisch (the words of the opening and the dream lines), both SIL Open Font License. Gaegu (OFL, Latin letters only) is the handwriting of the intro cards (baked into the pictures) and of the opening words |
 
 ## Still to do (placeholders in the code)
 

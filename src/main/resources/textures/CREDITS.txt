@@ -1,0 +1,18 @@
+Picture credits
+
+minigame1/knife_clean.png, minigame1/knife_bloody.png:
+  "Pixel Art Knife - Clean/Bloody" by Frontline Studios, https://frontlinestudios.itch.io/knife-pack
+  License: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
+  (rebuilt pixel by pixel from the pack's preview, on a transparent 32 x 32 canvas; changed versions of these
+  two pictures must be shared under the same licence)
+
+minigame1/flower.png: the red night flower cut out of Hal_upper_night_v1 (drawn for Eclosion).
+cutscenes/*: drawn for Eclosion. cutscenes/intro_card_1..4.png use the font "Gaegu" by JIKJI SOFT
+  (SIL Open Font License, fonts/Gaegu-OFL.txt).
+
+minigame1/blood/blood_blast_1..13.png: "Blood3_Blast" from "Gore Blood Gibs" by Reactorcore (RC Art),
+  https://opengameart.org/content/gore-blood-gibs-meat-chunks  License: CC0
+
+minigame1/wine_bottle.png: the red wine from "Bottles Pixel Asset Pack" by Pop Shop Packs,
+  https://pop-shop-packs.itch.io/bottles-pixel-asset-pack  (free to use in games, personal or commercial;
+  not to be resold or shared on its own as a game asset; credit not needed but appreciated)

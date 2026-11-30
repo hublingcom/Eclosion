@@ -19,6 +19,19 @@ import java.util.List;
  * Works for every character in the room: give each one its own Color (newTint()), call
  * update(...) for it every frame and draw it with that colour on the sprite batch.
  * shadowAlpha(...) gives how dark the shadow under a character should be.
+ *
+ * <pre>{@code
+ * // show():
+ * RoomLight light = new RoomLight(picture.imagePath, picture.scale, picture.roomY);
+ * Rectangle lamp = picture.imageRect(1018, 340, 1, 1);
+ * light.addLight(lamp.x, lamp.y, 170, new Color(0.30f, 0.20f, 0.06f, 0f));   // a warm desk lamp
+ * ageha.tint = light.newTint();
+ *
+ * // render(): ageha.draw(light) and npc.draw(light) follow the light by themselves
+ *
+ * // hide():
+ * light.dispose();
+ * }</pre>
  */
 public class RoomLight {
     // Tune these to change the look of all characters in the room.

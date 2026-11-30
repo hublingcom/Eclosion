@@ -11,10 +11,17 @@ import java.util.PriorityQueue;
  * The room is cut into small squares; a square is free when Ageha can stand there. A* search finds
  * the shortest way over free squares, then the zig-zag is made into a few straight lines.
  * All points are "the middle of Ageha's feet" in world units.
+ * Usually you don't need this class yourself: {@link ClickToWalk} uses it.
+ *
+ * <pre>{@code
+ * WalkGrid grid = new WalkGrid((mx, my) -> map.canStandAt(mx - bodyW / 2, my - 7, bodyW),
+ *         1280, picture.roomY, picture.height());
+ * List<float[]> way = grid.findPath(fromX, fromY, toX, toY);   // points to walk to, the last one is the end
+ * }</pre>
  */
-class WalkGrid {
+public class WalkGrid {
     /** Can Ageha stand with the middle of his feet here? */
-    interface Floor {
+    public interface Floor {
         boolean canStand(float middleX, float middleY);
     }
 
@@ -27,7 +34,7 @@ class WalkGrid {
     private final boolean[] free;
 
     /** width/height = the area of the room picture in the world, originY = its bottom. */
-    WalkGrid(Floor floor, float width, float originY, float height) {
+    public WalkGrid(Floor floor, float width, float originY, float height) {
         this.floor = floor;
         this.originY = originY;
         cols = (int) Math.ceil(width / CELL);
@@ -52,7 +59,7 @@ class WalkGrid {
      * The spot closest to (cx, cy) where Ageha can stand. Looks in growing circles around the point.
      * Null if there is nothing within SEARCH_RADIUS.
      */
-    float[] nearestFreeSpot(float cx, float cy) {
+    public float[] nearestFreeSpot(float cx, float cy) {
         for (float r = 0; r <= SEARCH_RADIUS; r += 4) {
             int samples = r == 0 ? 1 : 24;
             for (int i = 0; i < samples; i++) {
@@ -68,7 +75,7 @@ class WalkGrid {
     }
 
     /** True when Ageha can walk in a straight line from a to b without bumping into anything. */
-    boolean lineFree(float ax, float ay, float bx, float by) {
+    public boolean lineFree(float ax, float ay, float bx, float by) {
         float length = (float) Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
         int steps = Math.max(1, (int) Math.ceil(length / 3));
         for (int s = 1; s <= steps; s++) {
@@ -107,7 +114,7 @@ class WalkGrid {
      * The way from (sx, sy) to (gx, gy) as a list of points to walk to (the last one is the end).
      * If the goal can't be reached, the way ends at the closest point that can be reached.
      */
-    List<float[]> findPath(float sx, float sy, float gx, float gy) {
+    public List<float[]> findPath(float sx, float sy, float gx, float gy) {
         List<float[]> result = new ArrayList<>();
         if (lineFree(sx, sy, gx, gy)) {
             result.add(new float[]{gx, gy});        // nothing in the way: just walk there

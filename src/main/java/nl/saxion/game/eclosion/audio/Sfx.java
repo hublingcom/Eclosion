@@ -32,6 +32,7 @@ public final class Sfx {
     public static final String KNOCK = "sfx_knock";           // three knocks on a door
     public static final String KNOCK_FAST = "sfx_knock_fast"; // three quicker, lighter knocks
     public static final String KNOCK_HARD = "sfx_knock_hard";     // one hard, heavy hit ("Forget ###")
+    public static final String SLIDE_CHANGE = "sfx_slide_change"; // a slide projector changing the slide (between the intro cards)
 
     /** 0..1, for every sound effect (settings). */
     public static float volume = 1f;
@@ -55,7 +56,7 @@ public final class Sfx {
             GameApp.addSound(step, "audio/" + step + ".wav");
         }
         for (String name : new String[]{DOOR_OPEN, DOOR_CLOSE, EXAMINE, MOVE, CONFIRM, TRANSITION, KEY, KEY_WRONG, KEY_RIGHT,
-                KNOCK, KNOCK_FAST, KNOCK_HARD}) {
+                KNOCK, KNOCK_FAST, KNOCK_HARD, SLIDE_CHANGE}) {
             GameApp.addSound(name, "audio/" + name + ".wav");
         }
         loaded = true;
@@ -81,6 +82,8 @@ public final class Sfx {
                 return 0.7f;
             case KNOCK_HARD:
                 return 0.85f;
+            case SLIDE_CHANGE:
+                return 0.5f;
             default:
                 return 0.45f;
         }

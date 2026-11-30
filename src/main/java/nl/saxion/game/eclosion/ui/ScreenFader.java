@@ -24,6 +24,13 @@ public class ScreenFader {
         timer = 0;
     }
 
+    /** The screen is already black (drawn by something else): be black at once, without fading out. */
+    public void goBlack() {
+        state = State.BLACK_OUT;
+        timer = 0;
+        alpha = 1;
+    }
+
     public void fadeIn() {
         state = State.BLACK_IN;
         timer = 0;

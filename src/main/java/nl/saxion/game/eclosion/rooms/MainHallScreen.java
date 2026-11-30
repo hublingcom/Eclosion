@@ -130,8 +130,10 @@ public class MainHallScreen extends ExploreScreen {
 
     @Override
     protected void placePlayer() {
-        if (FROM_MINIGAME.equals(arrivedFrom)) {
-            TimeOfDay.startNight();               // after a minigame it is night: time to sleep
+        if (FROM_MINIGAME.equals(arrivedFrom())) {
+            if (TimeOfDay.takeMinigamePlayed()) {
+                TimeOfDay.startNight();           // a minigame was played: it is night, time to sleep
+            }
             placeFeetAtImage(295, 395, "up");     // back from a minigame: in front of Bluma (and Niri by day)
         } else {
             placeFeetAtImage(70, 478, "right");   // in the left hallway (coming from the corridor), walking in

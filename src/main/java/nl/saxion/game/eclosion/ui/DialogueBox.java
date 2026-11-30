@@ -50,6 +50,18 @@ public class DialogueBox {
     public void setAtTop(boolean atTop) {
         this.atTop = atTop;
     }
+
+    /**
+     * Only when a character really stands behind the box (the whole body within its width), the inner
+     * voice is shown at the top instead. Standing next to the box or half behind its edge: it stays at the bottom.
+     * (bodyX, bodyY) = bottom-left of the character's sprite, bodyW = its width. Call every frame before render().
+     */
+    public void keepClearOf(float bodyX, float bodyY, float bodyW, float worldWidth) {
+        float boxLeft = worldWidth / 2 - BOX_WIDTH / 2 + bodyW / 2;
+        float boxRight = worldWidth / 2 + BOX_WIDTH / 2 - bodyW / 2;
+        float middle = bodyX + bodyW / 2;
+        setAtTop(bodyY < BOX_BOTTOM + BOX_HEIGHT && middle > boxLeft && middle < boxRight);
+    }
     private static final float PADDING = 24;
     private static final float BOTTOM_SPACE = 30;       // room for the arrow under the text
     private static final float GAP_BETWEEN_SPEAKERS = 10;
@@ -395,6 +407,12 @@ public class DialogueBox {
         }
         GameApp.endSpriteRendering();
 
+        // 2. The box, 3. the text, 4. the options
+        renderBox(boxX, boxY, boxHeight);
+        drawNamesAndText(parts, rows, textX, textWidth, boxTop, nameStep, rowStep, textFont, nameFont);
+    }
+
+    private void renderBox(float boxX, float boxY, float boxHeight) {
         // 2. The box: dark band with a thin outer line and a fainter inner line
         GameApp.startShapeRenderingFilled();
         GameApp.drawRect(boxX, boxY, BOX_WIDTH, boxHeight, BOX_COLOR);
@@ -416,7 +434,10 @@ public class DialogueBox {
             GameApp.getShapeRenderer().triangle(ax - 7, ay + 6, ax + 7, ay + 6, ax, ay - 3);
             GameApp.endShapeRendering();
         }
+    }
 
+    private void drawNamesAndText(List<DialogueLine> parts, List<List<String>> rows, float textX, float textWidth,
+                                  float boxTop, float nameStep, float rowStep, BitmapFont textFont, BitmapFont nameFont) {
         // 3. Names and text, typed one speaker after the other
         float y = boxTop - PADDING + 6;
         int lettersLeft = visibleLetters(parts);

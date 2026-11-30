@@ -6,11 +6,12 @@ import nl.saxion.game.eclosion.ui.DialogueLine;
 /**
  * Something Ageha can look at with E: either lines of his inner voice (first time / again),
  * or an action for special things (doors, the safe, talking to someone).
- * Made with ExploreScreen.addItem / addSpecial / addDoor.
+ * Made with {@link Interactions#addItem} / {@link Interactions#addSpecial}
+ * (or ExploreScreen.addItem / addSpecial / addDoor).
  */
 public class Interactable {
-    final String name;
-    final Rectangle area;           // world units
+    public final String name;
+    public final Rectangle area;    // world units
     final DialogueLine[] firstTime;
     final DialogueLine[] again;
     final Runnable action;
@@ -24,5 +25,10 @@ public class Interactable {
         this.firstTime = firstTime;
         this.again = again;
         this.action = action;
+    }
+
+    /** True once Ageha has looked at it. */
+    public boolean isSeen() {
+        return seen;
     }
 }

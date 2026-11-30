@@ -34,6 +34,7 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
 
     // ---------- the cutscenes in bed (the opening, going to sleep) ----------
     private final BedCutscene bedScene = new BedCutscene(this);
+    private boolean flowerDreamSeen = false;                 // the dream after the flower minigame (once per game)
 
     // ---------- Niri at the door ----------
     private static final float DOOR_X = 944;                 // image x of the middle of the door
@@ -137,7 +138,7 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
 
     @Override
     protected void placePlayer() {
-        if ("CorridorScreen".equals(arrivedFrom)) {
+        if ("CorridorScreen".equals(arrivedFrom())) {
             placeFeetAtImage(944, 672, "up");    // just inside the door, coming in from the corridor
             outOfBed();
         } else {
@@ -150,13 +151,16 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     @Override
     public void show() {
         BedCutscene.loadFonts();
+        BedCutscene.loadPictures();
         super.show();
     }
 
     @Override
     public void hide() {
         super.hide();
+        bedScene.stopSounds();
         BedCutscene.disposeFonts();
+        BedCutscene.disposePictures();
     }
 
     // ---------- BedCutscene.Room ----------
@@ -169,8 +173,9 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     }
 
     @Override
-    public void say(String text) {
-        dialogue.start(lines(text));
+    public void say(DialogueLine... lines) {
+        dialogue.setPortraits(null, null);       // cutscene text: no portraits
+        dialogue.start(lines);
     }
 
     @Override
@@ -194,7 +199,9 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     /** By day he doesn't want to rest; at night he goes to sleep (and the next day starts). */
     private void useBed() {
         if (TimeOfDay.isNight()) {
-            bedScene.startSleeping();
+            boolean dream = TimeOfDay.isFlowerNight() && !flowerDreamSeen;   // the dream plays once
+            flowerDreamSeen |= dream;
+            bedScene.startSleeping(dream);
         } else {
             Sfx.play(Sfx.EXAMINE);
             dialogue.start(lines("I don't feel like resting now..."));
@@ -211,10 +218,10 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
         }
         doorScene = DoorScene.OPENING;
         doorTimer = 0;
-        stepStartX = x;
-        stepStartY = y;
+        stepStartX = ageha.x;
+        stepStartY = ageha.y;
         standingStill = 0;
-        facing = "down";
+        ageha.facing = "down";
         Sfx.play(Sfx.DOOR_OPEN);
     }
 
@@ -245,9 +252,9 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
         float eased = t * t * (3 - 2 * t);                    // starts and ends softly
         float endX = imageRect(DOOR_X, 0, 0, 0).x - agehaW() / 2;
         float sideways = (endX - stepStartX) * eased;
-        x = stepStartX + sideways;
-        y = stepStartY + STEP_BACK * eased;
-        facing = "down";
+        ageha.x = stepStartX + sideways;
+        ageha.y = stepStartY + STEP_BACK * eased;
+        ageha.facing = "down";
         if (t < 1) {
             // his feet move while he steps back
             showAgehaWalking((float) Math.sqrt(sideways * sideways + STEP_BACK * eased * STEP_BACK * eased));
