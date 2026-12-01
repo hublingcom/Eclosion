@@ -156,7 +156,7 @@ class BedCutscene {
     private static final float LYING_DOWN = 0.6f;            // how long it stays black while he lies down
 
     // ---------- the steps ----------
-    private enum Kind { PICTURE, WAIT, SOUND, DARK, LIGHT, TYPE_TEXT, FLOOD, SAY, LIE_DOWN, SLEEP, STAND_UP, DREAM, DREAM_LINE, CARD, MORNING }
+    private enum Kind { PICTURE, WAIT, SOUND, DARK, LIGHT, TYPE_TEXT, FLOOD, SAY, LIE_DOWN, SLEEP, STAND_UP, DREAM, DREAM_LINE, CARD, MORNING, CLOCK }
 
     /**
      * One step of the cutscene. count = number of # signs (TYPE_TEXT) or flood words (FLOOD);
@@ -306,6 +306,11 @@ class BedCutscene {
         return new Step(Kind.SLEEP, null, 0);
     }
 
+    /** Over the black: the clock races through the night (Dawon); the next step comes when it is done. */
+    private static Step nightClock() {
+        return new Step(Kind.CLOCK, null, 0);
+    }
+
     /** Black, then he stands next to the bed. */
     private static Step standUp() {
         return new Step(Kind.STAND_UP, null, 0);
@@ -368,7 +373,8 @@ class BedCutscene {
             dreamEnds(TO_BLACK), waitFor(BLACK_BETWEEN),         // black again
             dream(DREAM_HAND, DREAM_CUT, 0.3f),                  // the hand reaching out, at once
             halThenGoOn("You murderer", SLOW_LETTERS, LAST_LINE_HOLD),   // can't be skipped; then at once ...
-            dreamGone(), morning(), light(),                     // ... the room in the morning, he still sleeps
+            dreamGone(), black(), nightClock(),                  // black: the clock races through the night (Dawon)
+            morning(), light(),                                  // ... the room in the morning, he still sleeps
             sound(Sfx.KNOCK), waitFor(0.9f),                     // a knock wakes him up
             picture(HALF_OPEN), waitFor(0.5f),
             picture(AWAKE), waitFor(1.2f),
@@ -510,6 +516,14 @@ class BedCutscene {
             updateDreamLine(step);               // waits for the player, not for the time
             return;
         }
+        if (step.kind() == Kind.CLOCK) {
+            clock.update(delta);                 // waits for the clock, not for the time
+            if (!clock.isRunning()) {
+                nightCounted = true;
+                nextStep();
+            }
+            return;
+        }
         switch (step.kind()) {
             case DARK -> darkness = Math.min(1, stepTimer / step.seconds());
             case LIGHT -> darkness = Math.max(0, 1 - stepTimer / step.seconds());
@@ -595,8 +609,8 @@ class BedCutscene {
         int from = Math.max(0, stepIndex);
         for (int i = from; i < script.length; i++) {
             Kind k = script[i].kind();
-            if (k == Kind.SLEEP && !nightCounted) nightStillToCome = true;
-            if (k == Kind.SLEEP || k == Kind.MORNING) morningStillToCome = true;
+            if ((k == Kind.SLEEP || k == Kind.CLOCK) && !nightCounted) nightStillToCome = true;
+            if (k == Kind.SLEEP || k == Kind.CLOCK || k == Kind.MORNING) morningStillToCome = true;
         }
         if (nightStillToCome) {
             if (clock.isRunning()) {
@@ -670,6 +684,12 @@ class BedCutscene {
                 case PICTURE -> room.showBedPicture(step.value());
                 case SOUND -> Sfx.play(step.value());
                 case MORNING -> room.nightIsOver();
+                case CLOCK -> {
+                    if (!nightCounted) {
+                        clock.start();           // the clock races through the night (in update)
+                        return;
+                    }
+                }
                 case LIGHT -> {
                     if (step.seconds() <= 0) {
                         darkness = 0;            // at once
