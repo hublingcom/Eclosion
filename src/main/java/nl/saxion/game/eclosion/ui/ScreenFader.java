@@ -24,10 +24,23 @@ public class ScreenFader {
         timer = 0;
     }
 
+    /** The screen is already black (drawn by something else): be black at once, without fading out. */
+    public void goBlack() {
+        state = State.BLACK_OUT;
+        timer = 0;
+        alpha = 1;
+    }
+
     public void fadeIn() {
         state = State.BLACK_IN;
         timer = 0;
         alpha = 1;
+    }
+
+    /** Clear at once: no fade, no black (used when a cutscene is skipped). */
+    public void clear() {
+        state = State.NONE;
+        alpha = 0;
     }
 
     public boolean busy() {

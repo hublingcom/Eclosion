@@ -15,7 +15,7 @@ import nl.saxion.game.Main;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 
 /**
- * The first screen: the title picture (night sky, "Eclosion" with the butterfly), music.
+ * The first screen: the title picture (night sky, "Eclosion" with the butterfly), no music.
  *
  *   1. "Press any key" (any key or a click)
  *   2. the menu: New Game / Continue / Settings / Exit
@@ -33,7 +33,6 @@ public class TitleScreen extends ScalableGameScreen {
     private static final String TITLE_IMAGE = "title_screen";
     private static final String MENU_FONT = "title_menu_font";
     private static final String HINT_FONT = "title_hint_font";
-    private static final float MUSIC_BASE = 0.5f;            // the title music at full settings volume
     private static final String FIRST_SCREEN = "AgehaRoomScreen";
 
     private static final Color SELECTED = new Color(232 / 255f, 228 / 255f, 220 / 255f, 1f);
@@ -70,7 +69,7 @@ public class TitleScreen extends ScalableGameScreen {
         GameApp.addFont(HINT_FONT, PixelFont.make(24));
         Sfx.load();
         Settings.load();                     // volumes and fullscreen from last time
-        Bgm.play(Bgm.TITLE, MUSIC_BASE);
+        Bgm.fadeOutAndStop();                // no music on the title screen (the game's music fades away)
         page = Page.PRESS_KEY;
         selected = 0;
         time = 0;

@@ -20,3 +20,10 @@ music_floor1_night.wav: made for this game from "Echoes of the Past" (above): sl
   wavering pitch, muffled, big room echo, plus a low drone; 22050 Hz
 music_minigame1_ps2_ambient.mp3: "PS2 horror / mystery ambient theme" by Tarush Singhal, CC0
   https://opengameart.org/content/ps2-horror-mystery-ambient-theme
+
+sfx_projector_loop, sfx_slide_change: a 17 s seamless loop of only the running projector / one slide change (0.5 s, up to the big clack), cut from "20100320.slide.projector.wav" by dobroide,
+  License: Creative Commons Attribution 4.0 (CC BY 4.0)  https://freesound.org/people/dobroide/sounds/92847/
+  (made softer and a little muffled; the background of the intro cards)
+
+sfx_stab_1..3: the three stabs of "Anime Sound Effect - Piercing impact / Stabbing" by Breviceps,
+  https://freesound.org/people/Breviceps/sounds/464839/  License: Creative Commons Zero (CC0)

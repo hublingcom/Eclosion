@@ -9,14 +9,24 @@ import com.badlogic.gdx.graphics.Pixmap;
  * How: start at the edges of the picture and spread over every (almost) black pixel that touches it.
  * The pink outline stops it, so dark things INSIDE the room (the TV, shadows, the safe) don't count.
  * Done once per place.
+ *
+ * <pre>{@code
+ * // show() (once):
+ * RoomOutline outline = new RoomOutline("textures/rooms/library.png");
+ *
+ * // render():
+ * if (GameApp.isButtonJustPressed(Input.Buttons.LEFT) && !outline.isOutsideWorld(getMouseX(), getMouseY(), picture)) {
+ *     ...walk there...
+ * }
+ * }</pre>
  */
-class RoomOutline {
+public class RoomOutline {
     private static final int BLACK = 8;     // a pixel this dark (0..255) counts as black
 
     private final boolean[] outside;        // per image pixel: true = the black around the room
     private final int width, height;
 
-    RoomOutline(String imagePath) {
+    public RoomOutline(String imagePath) {
         Pixmap picture = new Pixmap(Gdx.files.internal(imagePath));
         width = picture.getWidth();
         height = picture.getHeight();
@@ -54,10 +64,15 @@ class RoomOutline {
     }
 
     /** True for an image pixel on the black around the room (or off the picture). */
-    boolean isOutside(int px, int py) {
+    public boolean isOutside(int px, int py) {
         if (px < 0 || py < 0 || px >= width || py >= height) {
             return true;
         }
         return outside[py * width + px];
+    }
+
+    /** True when this WORLD point is on the black around the room (or off the picture). */
+    public boolean isOutsideWorld(float worldX, float worldY, RoomPicture picture) {
+        return isOutside((int) picture.imageX(worldX), (int) picture.imageY(worldY));
     }
 }

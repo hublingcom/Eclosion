@@ -5,6 +5,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
+import nl.saxion.game.eclosion.explore.TimeOfDay;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.game.eclosion.ui.ClickEffect;
 import nl.saxion.game.eclosion.ui.PixelFont;
@@ -157,6 +158,7 @@ public class MiniGame2 extends ScalableGameScreen {
             countdown -= delta;
             if (countdown < 0) {
                 state = LOST;
+                TimeOfDay.minigamePlayed();          // the night comes when Ageha is back in the hall
                 return;
             }
             moveAgeha(delta);
@@ -247,12 +249,14 @@ public class MiniGame2 extends ScalableGameScreen {
             lockedCircle = circle;                   // the new round doesn't count this circle until he steps off
             if (round >= maxRound) {
                 state = WON;
+                TimeOfDay.minigamePlayed();
             } else {
                 newRound();
             }
         } else {
             Sfx.play(Sfx.KEY_WRONG);
             state = LOST;
+            TimeOfDay.minigamePlayed();
         }
     }
 
