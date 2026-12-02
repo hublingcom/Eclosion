@@ -14,13 +14,13 @@ import com.badlogic.gdx.audio.Music;
  *
  * Music (see resources/audio/CREDITS.txt): title = team, floor 1 = "Echoes of the Past" (isaiah658, CC0),
  * floor 1 at night = the same piece made slower, lower, muffled and darker for this game,
- * minigame 1 = "PS2 horror / mystery ambient theme" (Tarush Singhal, CC0).
+ * minigame 1 = the sad music box tune of "4 Music Box Tracks" (Aureolus_Omicron, CC0).
  */
 public final class Bgm {
     public static final String TITLE = "audio/title_bgm.ogg";
     public static final String FLOOR1 = "audio/music_floor1_echoes_of_the_past.wav";
     public static final String FLOOR1_NIGHT = "audio/music_floor1_night.wav";
-    public static final String MINIGAME1 = "audio/music_minigame1_ps2_ambient.mp3";
+    public static final String MINIGAME1 = "audio/music_minigame1_music_box_sad.ogg";   // "4 Music Box Tracks" #3, CC0
 
     private static Music current;
     private static String currentPath;
@@ -83,11 +83,24 @@ public final class Bgm {
         applyVolume();
     }
 
+    private static float quiet = 1f;                // 1 = normal, 0 = silent (while the day/night curtain plays)
+
+    /** How loud the music is while something else needs the quiet (1 = normal, 0 = silent). */
+    public static void setQuiet(float amount) {
+        quiet = Math.max(0f, Math.min(1f, amount));
+        applyVolume();
+    }
+
     /** Call after the music volume in the settings changed. */
     public static void applyVolume() {
         if (current != null) {
-            current.setVolume(baseVolume * fade * dim * Sfx.musicVolume);
+            current.setVolume(baseVolume * fade * dim * quiet * Sfx.musicVolume);
         }
+    }
+
+    /** Seconds into the music that is playing now (0 when nothing plays). */
+    public static float position() {
+        return current != null ? current.getPosition() : 0f;
     }
 
     public static void stop() {

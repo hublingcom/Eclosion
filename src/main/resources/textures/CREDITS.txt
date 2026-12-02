@@ -7,8 +7,8 @@ minigame1/knife_clean.png, minigame1/knife_bloody.png:
   two pictures must be shared under the same licence)
 
 minigame1/flower.png: the red night flower cut out of Hal_upper_night_v1 (drawn for Eclosion).
-cutscenes/*: drawn for Eclosion. cutscenes/intro_card_1..4.png use the font "Gaegu" by JIKJI SOFT
-  (SIL Open Font License, fonts/Gaegu-OFL.txt).
+cutscenes/*: drawn for Eclosion. cutscenes/intro_card_1..4.png use the font "Waiting for the Sunrise"
+  by Kimberly Geswein (SIL Open Font License, fonts/WaitingfortheSunrise-OFL.txt).
 
 minigame1/blood/blood_blast_1..13.png: "Blood3_Blast" from "Gore Blood Gibs" by Reactorcore (RC Art),
   https://opengameart.org/content/gore-blood-gibs-meat-chunks  License: CC0
@@ -16,3 +16,18 @@ minigame1/blood/blood_blast_1..13.png: "Blood3_Blast" from "Gore Blood Gibs" by 
 minigame1/wine_bottle.png: the red wine from "Bottles Pixel Asset Pack" by Pop Shop Packs,
   https://pop-shop-packs.itch.io/bottles-pixel-asset-pack  (free to use in games, personal or commercial;
   not to be resold or shared on its own as a game asset; credit not needed but appreciated)
+
+minigame1/bandage.png: the bandage of "32px Medical Items" on OpenGameArt,
+  https://opengameart.org/content/32px-medical-items  License: CC0 (made a bit darker for Eclosion)
+
+minigame1/terrace_background.png: the terrace on the second floor at night over Crimson Lake (the background of minigame 1), made by the team.
+minigame1/flower_purple.png: the red night flower (flower.png) turned purple for this game.
+minigame1/cat_food.png: a bag of cat food, pixel art made for this game.
+minigame1/butterfly.png: the butterfly of the pendant on Ageha's tie (portraits/ageha_neutral.png), cut out, smoothed and given a body and antennae for this game.
+minigame1/wooden_key.png: a wooden key, pixel art made for this game.
+
+ui/journal_book.png: the journal (save menu): a photo of an old open book, given by the team; cut out of its white background
+  and two small marks taken off the pages for this game. Source and licence of the photo: still to be filled in.
+
+Background/Instrument/Instrument_start.png, Instrument_waiting.png: the music room of minigame 3 (from Giang's branch);
+  the ghost in them was cut out and drawn smaller for this game (as tall as Ageha standing, in proportion at the piano).

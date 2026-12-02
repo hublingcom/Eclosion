@@ -25,6 +25,14 @@ public class Knife {
     float distance;    // distance from the centre (grows: the spiral opens up)
 
     float delay;       // seconds before it comes out (knives of a sweep or spiral come one by one)
+    float age;         // seconds since it came out (for the fade in and the eased start)
+
+    // locked on: it waits in the air and aims at Ageha (follows him), then locks on the spot where he was
+    // at that moment, waits a little and flies (vx, vy) at that spot
+    boolean lockOn;
+    float aim;         // seconds it still aims (follows him)
+    float hold;        // then seconds it still waits, pointing at the locked spot
+    float targetX, targetY;   // the locked spot
 
     boolean hit = false;
     boolean gone = false;

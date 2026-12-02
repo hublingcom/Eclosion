@@ -151,7 +151,7 @@ public class CollectionMenu {
         }
         GameApp.drawTextCentered(DialogueBox.NAME_FONT, name, worldW / 2, py + 100, TEXT);
         GameApp.drawTextCentered(DialogueBox.TEXT_FONT, text, worldW / 2, py + 66, DIM);
-        GameApp.drawTextCentered(DialogueBox.TEXT_FONT, "I / Esc: close", worldW / 2, py + 28, INNER);
+        GameApp.drawTextCentered(DialogueBox.TEXT_FONT, "Tab / I / Esc: close", worldW / 2, py + 28, INNER);
         GameApp.endSpriteRendering();
     }
 }

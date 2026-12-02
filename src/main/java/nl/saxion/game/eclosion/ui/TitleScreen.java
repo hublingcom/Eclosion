@@ -13,6 +13,8 @@ import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.Main;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
+import nl.saxion.game.eclosion.save.SaveMenu;
+import nl.saxion.game.eclosion.save.SaveSystem;
 
 /**
  * The first screen: the title picture (night sky, "Eclosion" with the butterfly), no music.
@@ -20,7 +22,8 @@ import nl.saxion.game.eclosion.explore.ExploreScreen;
  *   1. "Press any key" (any key or a click)
  *   2. the menu: New Game / Continue / Settings / Exit
  *      - New Game: fades out (music too) and the game starts in Ageha's room
- *      - Continue: greyed out until there is a save system
+ *      - Continue: the list of saves (the journal pages and the autosave), choose one to go on from it;
+ *        greyed out while there is no save yet
  *      - Settings: music volume, sound effects volume, fullscreen
  *      - Exit: closes the game
  *
@@ -41,7 +44,7 @@ public class TitleScreen extends ScalableGameScreen {
     private static final Color MARKER = new Color(150 / 255f, 60 / 255f, 70 / 255f, 1f);   // red, like the dialogue choices
 
     private static final String[] MENU = {"New Game", "Continue", "Settings", "Exit"};
-    private static final boolean[] MENU_ENABLED = {true, false, true, true};   // Continue: no saving yet
+    private final boolean[] menuEnabled = {true, false, true, true};   // Continue: only when there is a save
     private static final String[] SETTINGS = {"Music", "Sound effects", "Fullscreen", "Back"};
 
     private enum Page { PRESS_KEY, MENU, SETTINGS }
@@ -53,6 +56,8 @@ public class TitleScreen extends ScalableGameScreen {
     private float time;
     private float menuAlpha;                                  // the menu fades in after "press any key"
     private boolean starting;
+    private int loadSave = -1;                                // Continue: the save to load once it is black
+    private final SaveMenu saves = new SaveMenu();
     private float lastMouseX = Float.NaN, lastMouseY = Float.NaN;
     private final Rectangle[] rows = new Rectangle[4];       // where each line of the menu is (for the mouse)
 
@@ -75,6 +80,8 @@ public class TitleScreen extends ScalableGameScreen {
         time = 0;
         menuAlpha = 0;
         starting = false;
+        loadSave = -1;
+        menuEnabled[1] = SaveSystem.anySave();
         fader.fadeIn();
     }
 
@@ -90,15 +97,24 @@ public class TitleScreen extends ScalableGameScreen {
 
         Bgm.update(delta);                      // New Game: the music fades out together with the picture
         if (!starting && !fader.busy()) {
-            handleInput();
+            if (saves.isOpen()) {
+                savesInput();
+            } else {
+                handleInput();
+            }
         }
 
         draw();
+        saves.render(getWorldWidth(), getWorldHeight());
         fader.render(getWorldWidth(), getWorldHeight());
         ClickEffect.updateAndDraw(getMouseX(), getMouseY());
 
         if (starting && fader.isDoneFadingOut()) {
-            GameApp.switchScreen(FIRST_SCREEN);
+            if (loadSave >= 0) {
+                GameApp.switchScreen(SaveSystem.load(loadSave));   // everything back as it was in that save
+            } else {
+                GameApp.switchScreen(FIRST_SCREEN);
+            }
         }
     }
 
@@ -160,7 +176,22 @@ public class TitleScreen extends ScalableGameScreen {
     }
 
     private boolean enabled(int line) {
-        return page != Page.MENU || MENU_ENABLED[line];
+        return page != Page.MENU || menuEnabled[line];
+    }
+
+    /** The list of saves is open (Continue): choose one, or Esc back to the menu. */
+    private void savesInput() {
+        SaveMenu.Result result = saves.update(getMouseX(), getMouseY(), getWorldWidth(), getWorldHeight());
+        if (result == SaveMenu.Result.LOAD) {
+            loadSave = saves.chosen();
+            Sfx.play(Sfx.TRANSITION);
+            starting = true;
+            fader.fadeOut();
+            Bgm.fadeOut();
+        } else if (result == SaveMenu.Result.CLOSED) {
+            lastMouseX = getMouseX();          // so the mouse doesn't pick a line right away
+            lastMouseY = getMouseY();
+        }
     }
 
     private void chooseMenu(int line) {
@@ -180,7 +211,11 @@ public class TitleScreen extends ScalableGameScreen {
                 selected = 0;
             }
             case 3 -> GameApp.quit();                      // Exit
-            default -> { }                                 // Continue: not possible yet
+            case 1 -> {                                    // Continue: the list of saves
+                Sfx.play(Sfx.CONFIRM);
+                saves.openToLoad(getMouseX(), getMouseY());
+            }
+            default -> { }
         }
     }
 

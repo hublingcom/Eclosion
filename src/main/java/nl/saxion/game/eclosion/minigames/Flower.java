@@ -1,7 +1,7 @@
 package nl.saxion.game.eclosion.minigames;
 
 /**
- * One falling Queen of the Night flower.
+ * One falling Queen of the Night flower (red, or now and then a purple one that takes a flower away).
  * x, y = center of the flower (LibGDX: y goes UP, so falling = y decreases).
  */
 public class Flower {
@@ -13,6 +13,7 @@ public class Flower {
     float swayAmount;  // how far it swings left/right
     float radius;
     float rotation;    // petals slowly turn while falling
+    boolean purple;    // a purple flower: catching it takes a flower away
     boolean caught = false;
     boolean missed = false;
 }

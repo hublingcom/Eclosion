@@ -18,8 +18,11 @@ music_floor1_echoes_of_the_past.wav: "Echoes of the Past" by isaiah658, CC0
   https://opengameart.org/content/echoes-of-the-past
 music_floor1_night.wav: made for this game from "Echoes of the Past" (above): slower and lower,
   wavering pitch, muffled, big room echo, plus a low drone; 22050 Hz
-music_minigame1_ps2_ambient.mp3: "PS2 horror / mystery ambient theme" by Tarush Singhal, CC0
-  https://opengameart.org/content/ps2-horror-mystery-ambient-theme
+music_minigame1_music_box_sad.ogg: "musicbox3_sad_tune" from "4 Music Box Tracks" by Aureolus_Omicron, CC0
+  https://opengameart.org/node/136996
+music_minigame1_notes.txt: which notes sound in that music every 0.25 s, worked out from the music itself (FFT) for this game.
+sfx_music_box_note.wav: one music box note (C5), made for this game (a sine tone with a short metal "ting"); the
+  flower minigame plays it higher or lower so it fits the notes of the music at that moment.
 
 sfx_projector_loop, sfx_slide_change: a 17 s seamless loop of only the running projector / one slide change (0.5 s, up to the big clack), cut from "20100320.slide.projector.wav" by dobroide,
   License: Creative Commons Attribution 4.0 (CC BY 4.0)  https://freesound.org/people/dobroide/sounds/92847/
@@ -27,3 +30,20 @@ sfx_projector_loop, sfx_slide_change: a 17 s seamless loop of only the running p
 
 sfx_stab_1..3: the three stabs of "Anime Sound Effect - Piercing impact / Stabbing" by Breviceps,
   https://freesound.org/people/Breviceps/sounds/464839/  License: Creative Commons Zero (CC0)
+sfx_save.wav: a pen writing a few strokes on paper (saving in the journal), made for this game from filtered noise.
+
+The day/night curtain (DayNightCurtain), cut short and made softer for this game:
+sfx_wolves_howl.ogg: one wolf howling far away, the first 6 s of "Wolves howling (spontaneous and free)" by Sacha.Julien,
+  License: Creative Commons Attribution 4.0 (CC BY 4.0)  https://freesound.org/s/762242/
+sfx_night_owls.ogg: 17 s of "At night" (insects and owls) by arnaud coutancier,
+  License: Creative Commons Attribution-NonCommercial 3.0 (CC BY-NC 3.0)  https://freesound.org/people/arnaud%20coutancier/sounds/456986/
+sfx_dawn_birds.ogg: 17 s of "Birdsong with owl.flac" by NLM,
+  License: Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)  https://freesound.org/s/270555/
+sfx_rooster.ogg: "Rooster, Crowing, A.wav" by InspectorJ (www.jshaw.co.uk),
+  License: Creative Commons Attribution 4.0 (CC BY 4.0)  https://freesound.org/people/InspectorJ/sounds/384188/
+  (NonCommercial = fine for this school project; replace these two if the game is ever sold)
+sfx_curtain_open.ogg: two curtain swishes (left and right, a little slower) from "Opening and Closing of Curtains" by Kate_is_yellow,
+  License: Creative Commons Zero (CC0)  https://freesound.org/people/Kate_is_yellow/sounds/708206/
+sfx_item_get.wav: the first 0.9 s of "Coin01" from "Level up, power up, Coin get (13 Sounds)" by wobbleboxx,
+  License: Creative Commons Zero (CC0)  https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+  (the cat food in minigame 1)

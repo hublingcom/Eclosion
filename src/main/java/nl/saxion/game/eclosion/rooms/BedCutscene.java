@@ -8,11 +8,10 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.game.eclosion.ui.DialogueLine;
-import nl.saxion.game.eclosion.ui.NightClock;
+import nl.saxion.game.eclosion.ui.GameFont;
 import nl.saxion.game.eclosion.ui.ScreenFader;
 import nl.saxion.gameapp.GameApp;
 
@@ -31,14 +30,14 @@ import java.util.Random;
  *   click / key makes it go sooner; between them the sound of a slide projector changing the slide, not after the
  *   last one), with the projector running in the background: "This is the very beginning / of a new cycle", "Hold my hand, Ageha",
  *   "It's time to leave this place behind us", "Forever". Then at once the room: Ageha sleeps,
- *   three knocks, he doesn't wake up. White handwritten words (Gaegu, like the cards) are typed over the room
- *   ("Ignore it", "Forget it,"), then the screen goes black and fills with "Forget it". "Forget" is typed in the
+ *   three knocks, he doesn't wake up. White handwritten words (Waiting for the Sunrise, like the cards) are typed over the room
+ *   ("Ignore it", "Forget it"), then the screen goes black and fills with "Forget it". "Forget" is typed in the
  *   middle and gets three # signs (a name he can't remember), each with a hard hit. The room comes back, quicker
  *   knocks wake him up: he opens his eyes and says "...". There is no getting-up animation: the screen goes black and he stands next to the bed.
  *
  * {@link #GO_TO_SLEEP} - at night, E at the bed. A short black, then he lies in bed and slowly closes
- *   his eyes. Black while the night passes, then the morning: he opens his eyes and stands next to
- *   the bed again.
+ *   his eyes. The room goes black and the morning curtain plays (the sun comes up in the puppet theatre,
+ *   see DayNightCurtain), then the morning: he opens his eyes and stands next to the bed again.
  *
  * {@link #FLOWER_DREAM_NIGHT} - the first night after the flower minigame: like GO_TO_SLEEP, but after he falls
  *   asleep the room goes black and he dreams (pictures from textures/cutscenes, the whole drawing in the middle on
@@ -46,7 +45,7 @@ import java.util.Random;
  *   Ageha in the flowers with closed eyes; with open eyes ("Where am I?", "I can't move my body..." - his inner
  *   voice, no name); black; Hal with his face in the dark ("How long are you planning to ignore it.", "Wake up." -
  *   dark red under his censored name ###); black; a hand reaching out, at once ("You murderer", a little slower,
- *   can't be skipped). Then at once (no fade) it is morning, a knock, and he wakes up.
+ *   can't be skipped). Then at once black, the morning curtain, the room in the morning, a knock, and he wakes up.
  *
  * Change the order or the timing in those lists. The room is told what to show through {@link Room}.
  */
@@ -68,6 +67,12 @@ class BedCutscene {
 
         /** Called while the screen is black after he fell asleep: the night is over. */
         void nightIsOver();
+
+        /** The morning curtain (the sun coming up in the puppet theatre) over the whole screen; it ends black. */
+        void playMorningCurtain();
+
+        /** True while the morning curtain plays (the cutscene waits for it). */
+        boolean morningCurtainPlaying();
     }
 
     // ---------- the bed pictures (props of the room) ----------
@@ -122,9 +127,10 @@ class BedCutscene {
     // ---------- the words over the room: white, typed letter by letter, trembling ----------
     private static final String BIG_FONT = "opening_big_text";
     private static final String FLOOD_FONT = "opening_flood_text";
-    private static final String HANDWRITING = "fonts/Gaegu-Regular.ttf";
+    private static final String HANDWRITING = "fonts/WaitingfortheSunrise.ttf";
+    private static final String GOTHIC = "fonts/GrenzeGotisch.ttf";
     private static final Color TEXT_COLOR = new Color(235 / 255f, 232 / 255f, 228 / 255f, 1f);
-    private static final float LETTERS_PER_SECOND = 22;      // "Ignore it", "Forget it,": a bit slower than the text box (40)
+    private static final float LETTERS_PER_SECOND = 22;      // "Ignore it", "Forget it": a bit slower than the text box (40)
     private static final float SLOW_LETTERS_PER_SECOND = 5;  // "Forget": slowly, letter by letter
     private static final float TEXT_HOLD = 0.8f, TEXT_FADE_OUT = 0.4f, TEXT_GAP = 0.25f;
     private static final float SHAKE = 1.2f;                 // how much the words tremble (pixels)
@@ -150,13 +156,12 @@ class BedCutscene {
     private static final float FLOOD_FADE_OUT = 1.2f;        // ... and fade away once it is there
     private static final float[][] FLOOD_SPOTS = floodSpots(); // x, y (0..1 of the screen), brightness
 
-    private static final float DARK_TIME = 0.4f;             // the room going black after "Forget it,"
-    private static final float NIGHT_PASSING = 1.6f;         // how long it stays black while he sleeps
+    private static final float DARK_TIME = 0.4f;             // the room going black after "Forget it"
     private static final float GETTING_UP = 0.6f;            // how long it stays black while he gets up
     private static final float LYING_DOWN = 0.6f;            // how long it stays black while he lies down
 
     // ---------- the steps ----------
-    private enum Kind { PICTURE, WAIT, SOUND, DARK, LIGHT, TYPE_TEXT, FLOOD, SAY, LIE_DOWN, SLEEP, STAND_UP, DREAM, DREAM_LINE, CARD, MORNING, CLOCK }
+    private enum Kind { PICTURE, WAIT, SOUND, DARK, LIGHT, TYPE_TEXT, FLOOD, SAY, LIE_DOWN, STAND_UP, DREAM, DREAM_LINE, CARD, MORNING, CURTAIN }
 
     /**
      * One step of the cutscene. count = number of # signs (TYPE_TEXT) or flood words (FLOOD);
@@ -280,6 +285,11 @@ class BedCutscene {
         return new Step(Kind.MORNING, null, 0);
     }
 
+    /** The morning curtain over the whole screen (the sun comes up); the cutscene goes on when it is over (black). */
+    private static Step curtain() {
+        return new Step(Kind.CURTAIN, null, 0);
+    }
+
     /** The dream is over at once (no fade): with light() the room is there straight away. */
     private static Step dreamGone() {
         return new Step(Kind.DREAM, null, 0, 0, null, 0);
@@ -301,16 +311,6 @@ class BedCutscene {
         return new Step(Kind.LIE_DOWN, null, 0);
     }
 
-    /** Black while the night passes, then the room comes back in the morning (he still lies in bed). */
-    private static Step sleep() {
-        return new Step(Kind.SLEEP, null, 0);
-    }
-
-    /** Over the black: the clock races through the night (Dawon); the next step comes when it is done. */
-    private static Step nightClock() {
-        return new Step(Kind.CLOCK, null, 0);
-    }
-
     /** Black, then he stands next to the bed. */
     private static Step standUp() {
         return new Step(Kind.STAND_UP, null, 0);
@@ -329,7 +329,7 @@ class BedCutscene {
             typeText("Forget it"),
             dark(),                                              // from here on: all black
             flood("Forget it"),                                  // the whole screen fills with it ...
-            typeTextWithHashes("Forget,", 3),                    // ... "Forget," in the middle, then #  ##  ###
+            typeTextWithHashes("Forget", 3),                     // ... "Forget" in the middle, then #  ##  ###
             light(),                                             // right after the last #: black and words gone at once
             waitFor(0.4f),
             sound(Sfx.KNOCK_FAST), waitFor(0.5f),                // the knocks again, quicker now: they wake him up
@@ -345,7 +345,9 @@ class BedCutscene {
             picture(AWAKE), waitFor(1.2f),
             picture(HALF_OPEN), waitFor(0.7f),                   // he slowly closes his eyes
             picture(ASLEEP), waitFor(1.4f),
-            sleep(),                                             // black: the clock races through the night (NightClock)
+            dark(1.0f),                                          // the room slowly goes black
+            curtain(),                                           // the night passes: the sun comes up in the puppet theatre
+            morning(), light(1.0f),                              // the room comes back in the morning
             waitFor(1.2f),                                       // morning, still asleep
             picture(HALF_OPEN), waitFor(0.5f),                   // he slowly opens his eyes
             picture(AWAKE), waitFor(1.0f),
@@ -373,8 +375,9 @@ class BedCutscene {
             dreamEnds(TO_BLACK), waitFor(BLACK_BETWEEN),         // black again
             dream(DREAM_HAND, DREAM_CUT, 0.3f),                  // the hand reaching out, at once
             halThenGoOn("You murderer", SLOW_LETTERS, LAST_LINE_HOLD),   // can't be skipped; then at once ...
-            dreamGone(), black(), nightClock(),                  // black: the clock races through the night (Dawon)
-            morning(), light(),                                  // ... the room in the morning, he still sleeps
+            dreamGone(), black(),                                // ... black,
+            curtain(),                                           // the sun comes up in the puppet theatre,
+            morning(), light(1.0f),                              // the room in the morning, he still sleeps
             sound(Sfx.KNOCK), waitFor(0.9f),                     // a knock wakes him up
             picture(HALF_OPEN), waitFor(0.5f),
             picture(AWAKE), waitFor(1.2f),
@@ -400,8 +403,6 @@ class BedCutscene {
     // ---------- state ----------
     private final Room room;
     private final ScreenFader fader = new ScreenFader();
-    private final NightClock clock = new NightClock();   // the night passing (Dawon), during sleep()
-    private boolean clockDone = false;
     private final Random shake = new Random();
     private final GlyphLayout layout = new GlyphLayout();
 
@@ -410,7 +411,7 @@ class BedCutscene {
     private int stepIndex = 0;
     private float stepTimer = 0;
     private boolean waitingForText = false;  // a SAY step: wait until the player has read it
-    private Kind blackout = null;            // LIE_DOWN, SLEEP or STAND_UP: fading to black and back
+    private Kind blackout = null;            // LIE_DOWN or STAND_UP: fading to black and back
     private int lettersTyped = 0;            // for the typing sound
     private float slideStartedAt = -1;       // a CARD step: when the slide sound started (-1 = not yet)
     private float charcoal = 0;              // 0 = the "black" is plain black, 1 = the charcoal background (only for the cards)
@@ -423,12 +424,6 @@ class BedCutscene {
     private float dreamMix = 0;              // 0 = dreamBefore, 1 = dreamShown
     private float floodAlpha = 0;
     private float darkness = 0;              // 0 = the room, 1 = all black (while the words are shown)
-    private boolean nightCounted = false;    // the NightClock already moved the day on in this cutscene
-    private float skipHeld = 0;              // seconds the skip key has been held down
-
-    // ---------- skipping (Dawon): hold Tab to jump to the end of the cutscene (handy when testing) ----------
-    private static final int SKIP_KEY = Input.Keys.TAB;
-    private static final float SKIP_HOLD = 0.7f;             // seconds to hold it (a short press does nothing)
 
     BedCutscene(Room room) {
         this.room = room;
@@ -460,8 +455,6 @@ class BedCutscene {
         stopSounds();
         dreamShown = null;
         dreamBefore = null;
-        nightCounted = false;
-        skipHeld = 0;
         nextStep();
     }
 
@@ -486,16 +479,6 @@ class BedCutscene {
         if (!playing) {
             return;
         }
-        // hold Tab: skip to the end (not while the text box waits for the player: Enter closes that one)
-        if (!waitingForText && Gdx.input.isKeyPressed(SKIP_KEY)) {
-            skipHeld += delta;
-            if (skipHeld >= SKIP_HOLD) {
-                skipToEnd();
-                return;
-            }
-        } else {
-            skipHeld = 0;
-        }
         if (blackout != null) {
             updateBlackout(delta);
             return;
@@ -516,11 +499,9 @@ class BedCutscene {
             updateDreamLine(step);               // waits for the player, not for the time
             return;
         }
-        if (step.kind() == Kind.CLOCK) {
-            clock.update(delta);                 // waits for the clock, not for the time
-            if (!clock.isRunning()) {
-                nightCounted = true;
-                nextStep();
+        if (step.kind() == Kind.CURTAIN) {
+            if (!room.morningCurtainPlaying()) {
+                nextStep();                      // the curtain is over (and the screen is black)
             }
             return;
         }
@@ -555,16 +536,14 @@ class BedCutscene {
             GameApp.disableTransparency();
         }
         fader.render(worldW, worldH);
-        clock.render(worldW, worldH);            // only while the night is passing
-        drawSkipHint(worldW);
     }
 
     /** Grenze Gotisch for the words; call when the room is shown. */
     static void loadFonts() {
-        // the words of the opening in the same handwriting as the cards (Gaegu, OFL, Latin letters only)
-        GameApp.addFont(BIG_FONT, smoothFont(HANDWRITING, 72));
-        GameApp.addFont(FLOOD_FONT, smoothFont(HANDWRITING, 46));
-        GameApp.addFont(DREAM_FONT, gothicFont(46));
+        // the words of the opening in the same handwriting as the cards (Waiting for the Sunrise, OFL)
+        GameApp.addFont(BIG_FONT, GameFont.make(HANDWRITING, 64, false));
+        GameApp.addFont(FLOOD_FONT, GameFont.make(HANDWRITING, 42, false));
+        GameApp.addFont(DREAM_FONT, GameFont.make(GOTHIC, 46, false));   // Grenze Gotisch (OFL)
     }
 
     static void disposeFonts() {
@@ -600,71 +579,6 @@ class BedCutscene {
         dreamTextures.clear();
     }
 
-    /**
-     * Jumps to the end of the cutscene, as if all of it was played: the night is counted (the day goes on) if it
-     * still had to pass, the morning comes, and Ageha stands next to his bed. Sounds and pictures stop at once.
-     */
-    void skipToEnd() {
-        boolean nightStillToCome = false, morningStillToCome = false;
-        int from = Math.max(0, stepIndex);
-        for (int i = from; i < script.length; i++) {
-            Kind k = script[i].kind();
-            if ((k == Kind.SLEEP || k == Kind.CLOCK) && !nightCounted) nightStillToCome = true;
-            if (k == Kind.SLEEP || k == Kind.CLOCK || k == Kind.MORNING) morningStillToCome = true;
-        }
-        if (nightStillToCome) {
-            if (clock.isRunning()) {
-                clock.skipToEnd();               // the clock was racing: it moves the day on itself
-            } else {
-                NightClock.day++;                // the clock didn't start yet: move the day on here
-            }
-            nightCounted = true;
-        }
-        if (morningStillToCome) {
-            room.nightIsOver();
-        }
-        room.outOfBed();
-        stopSounds();
-        dreamShown = null;
-        dreamBefore = null;
-        dreamMix = 0;
-        floodText = null;
-        floodCount = 0;
-        darkness = 0;
-        charcoal = 0;
-        blackout = null;
-        waitingForText = false;
-        skipHeld = 0;
-        stepIndex = script.length;
-        playing = false;
-        fader.clear();                           // straight back to the room (no black left over)
-    }
-
-    /** Bottom right while a cutscene plays: "Hold TAB to skip", with a small bar that fills while it is held. */
-    private void drawSkipHint(float worldW) {
-        if (!playing || waitingForText) {
-            return;
-        }
-        float k = Math.min(1f, skipHeld / SKIP_HOLD);
-        float x = worldW - 30, y = 32;
-        GameApp.enableTransparency();
-        GameApp.startSpriteRendering();
-        BitmapFont font = GameApp.getFont(DialogueBox.TEXT_FONT);
-        String text = "Hold TAB to skip";
-        layout.setText(font, text);
-        font.setColor(0.85f, 0.83f, 0.8f, 0.55f + 0.45f * k);
-        font.draw(GameApp.getSpriteBatch(), layout, Math.round(x - layout.width), Math.round(y + layout.height / 2 + 6));
-        font.setColor(Color.WHITE);
-        GameApp.endSpriteRendering();
-        if (k > 0) {
-            GameApp.startShapeRenderingFilled();
-            GameApp.drawRect(x - layout.width, y - 12, layout.width, 3, new Color(1, 1, 1, 0.2f));
-            GameApp.drawRect(x - layout.width, y - 12, layout.width * k, 3, new Color(0.85f, 0.83f, 0.8f, 0.9f));
-            GameApp.endShapeRendering();
-        }
-        GameApp.disableTransparency();
-    }
-
     // ---------- going through the steps ----------
     /** Starts the next step; steps that take no time are done straight away. */
     private void nextStep() {
@@ -684,11 +598,9 @@ class BedCutscene {
                 case PICTURE -> room.showBedPicture(step.value());
                 case SOUND -> Sfx.play(step.value());
                 case MORNING -> room.nightIsOver();
-                case CLOCK -> {
-                    if (!nightCounted) {
-                        clock.start();           // the clock races through the night (in update)
-                        return;
-                    }
+                case CURTAIN -> {
+                    room.playMorningCurtain();
+                    return;                      // waits in update until it is over
                 }
                 case LIGHT -> {
                     if (step.seconds() <= 0) {
@@ -720,14 +632,9 @@ class BedCutscene {
                     waitingForText = true;
                     return;
                 }
-                case LIE_DOWN, SLEEP, STAND_UP -> {
+                case LIE_DOWN, STAND_UP -> {
                     blackout = step.kind();
-                    clockDone = false;
-                    fader.blackTime = switch (step.kind()) {
-                        case SLEEP -> NIGHT_PASSING;
-                        case LIE_DOWN -> LYING_DOWN;
-                        default -> GETTING_UP;
-                    };
+                    fader.blackTime = step.kind() == Kind.LIE_DOWN ? LYING_DOWN : GETTING_UP;
                     if (darkness >= 1) {         // already black: no fade, no flash of the room
                         darkness = 0;
                         dreamBefore = null;
@@ -745,26 +652,14 @@ class BedCutscene {
         playing = false;                         // all steps done: the player can walk again
     }
 
-    /** Fading to black and back; while it is black he lies down, the night passes or he gets up. */
+    /** Fading to black and back; while it is black he lies down or gets up. */
     private void updateBlackout(float delta) {
         fader.update(delta);
         if (fader.isDoneFadingOut()) {
-            // while it is black after he fell asleep, the clock races through the night (Dawon)
-            if (blackout == Kind.SLEEP && !clockDone) {
-                if (!clock.isRunning()) {
-                    clock.start();
-                }
-                clock.update(delta);
-                if (clock.isRunning()) {
-                    return;
-                }
-                clockDone = true;
-                nightCounted = true;
-            }
-            switch (blackout) {
-                case LIE_DOWN -> room.lieDown();
-                case SLEEP -> room.nightIsOver();
-                default -> room.outOfBed();
+            if (blackout == Kind.LIE_DOWN) {
+                room.lieDown();
+            } else {
+                room.outOfBed();
             }
             fader.fadeIn();
         } else if (!fader.busy()) {
@@ -1011,16 +906,22 @@ class BedCutscene {
      * as if the name is almost there, but it can't be read (the same # as in "Forget ###"). It trembles with its line.
      */
     private void drawHiddenName(float worldW, float y, float shake) {
+        String marks = hiddenMarks(3);
+        BitmapFont font = GameApp.getFont(DialogueBox.NAME_FONT);
+        layout.setText(font, marks);
+        drawWithEdge(font, marks, worldW / 2 - layout.width / 2 + jitter(shake), y + jitter(shake), HAL_NAME);
+    }
+
+    /** `count` # signs; now and then one of them flickers into another mark for a moment (Hal's censored name). */
+    private String hiddenMarks(int count) {
         StringBuilder marks = new StringBuilder();
         long tick = (long) (stepTimer * 9);                  // changes about 9 times a second
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < count; i++) {
             long seed = tick * 31 + i * 17;
             boolean flicker = (seed * 2654435761L >>> 7) % 23 == 0;
             marks.append(flicker ? NAME_FLICKER.charAt((int) (seed % NAME_FLICKER.length())) : '#');
         }
-        BitmapFont font = GameApp.getFont(DialogueBox.NAME_FONT);
-        layout.setText(font, marks);
-        drawWithEdge(font, marks.toString(), worldW / 2 - layout.width / 2 + jitter(shake), y + jitter(shake), HAL_NAME);
+        return marks.toString();
     }
 
     /** The small blinking red arrow under the line: click or press a key to go on. */
@@ -1061,7 +962,7 @@ class BedCutscene {
         }
     }
 
-    /** The line in the middle ("Ignore it", "Forget it,", "Forget ###"). */
+    /** The line in the middle ("Ignore it", "Forget it", "Forget ###"). */
     private void drawLine(float worldW, float worldH) {
         if (stepIndex >= script.length || script[stepIndex].kind() != Kind.TYPE_TEXT || lettersTyped == 0) {
             return;
@@ -1087,14 +988,15 @@ class BedCutscene {
         float dx = jitter(amount), dy = jitter(amount);
 
         if (hashesShown > 0) {
-            // "Forget" turns redder with every #; the # signs stay white
+            // "Forget" turns redder with every #; the # signs are Hal's censored name, as in the dream:
+            // dark red, and now and then one flickers into another mark
             Color word = wordColor();
             font.setColor(word.r, word.g, word.b, alpha);
             layout.setText(font, step.value() + " ");
             float hashX = left + layout.width;
             font.draw(GameApp.getSpriteBatch(), layout, Math.round(left + dx), Math.round(top + dy));
-            font.setColor(TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b, alpha);
-            layout.setText(font, "#".repeat(hashesShown));
+            font.setColor(HAL_NAME.r, HAL_NAME.g, HAL_NAME.b, alpha);
+            layout.setText(font, hiddenMarks(hashesShown));
             font.draw(GameApp.getSpriteBatch(), layout, Math.round(hashX + dx), Math.round(top + dy));
         } else {
             font.setColor(TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b, alpha);
@@ -1116,23 +1018,5 @@ class BedCutscene {
     /** A small random move every frame: the words tremble. */
     private float jitter(float amount) {
         return (shake.nextFloat() * 2 - 1) * amount;
-    }
-
-    /** Grenze Gotisch (OFL licence, resources/fonts), smooth. */
-    private static BitmapFont gothicFont(int size) {
-        return smoothFont("fonts/GrenzeGotisch.ttf", size);
-    }
-
-    /** A font from resources/fonts, smooth (not pixel-sharp). */
-    private static BitmapFont smoothFont(String file, int size) {
-        FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal(file));
-        FreeTypeFontGenerator.FreeTypeFontParameter parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
-        parameter.size = size;
-        parameter.color = Color.WHITE;
-        parameter.minFilter = Texture.TextureFilter.Linear;
-        parameter.magFilter = Texture.TextureFilter.Linear;
-        BitmapFont font = generator.generateFont(parameter);
-        generator.dispose();
-        return font;
     }
 }

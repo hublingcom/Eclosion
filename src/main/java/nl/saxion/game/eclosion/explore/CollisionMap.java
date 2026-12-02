@@ -42,6 +42,18 @@ public class CollisionMap {
     public CollisionMap() {
     }
 
+    /** The floor and the things on it you can't walk through (from Giang's branch, for the minigames). */
+    public CollisionMap(Rectangle floor, Rectangle[] obstacles) {
+        this.floor = floor;
+        if (obstacles != null) {
+            for (Rectangle obstacle : obstacles) {
+                if (obstacle != null) {
+                    solids.add(obstacle);
+                }
+            }
+        }
+    }
+
     public CollisionMap(Rectangle floor) {
         this.floor = floor;
     }

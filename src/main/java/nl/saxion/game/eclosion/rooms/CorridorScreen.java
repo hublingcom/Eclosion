@@ -41,6 +41,11 @@ public class CorridorScreen extends ExploreScreen {
     }
 
     @Override
+    protected String placeName() {
+        return "Corridor";
+    }
+
+    @Override
     protected void placePlayer() {
         if ("MainHallScreen".equals(arrivedFrom())) {
             placeFeetAtImage(1395, 585, "left");  // coming back from the main hall, in the passage

@@ -4,11 +4,13 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.math.Rectangle;
 import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.audio.Sfx;
+import nl.saxion.game.eclosion.save.SaveData;
+import nl.saxion.game.eclosion.save.SaveScreenshot;
+import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.ClickEffect;
-import nl.saxion.game.eclosion.ui.CollectionMenu;
 import nl.saxion.game.eclosion.ui.DialogueBox;
+import nl.saxion.game.eclosion.ui.CollectionMenu;
 import nl.saxion.game.eclosion.ui.DialogueLine;
-import nl.saxion.game.eclosion.ui.Hud;
 import nl.saxion.game.eclosion.ui.PauseMenu;
 import nl.saxion.gameapp.GameApp;
 import nl.saxion.gameapp.screens.ScalableGameScreen;
@@ -88,7 +90,16 @@ public abstract class ExploreScreen extends ScalableGameScreen {
     // ---------- music and the pause menu ----------
     private static final float MUSIC_VOLUME = 0.3f;          // floor theme volume
     private final PauseMenu pauseMenu = new PauseMenu();
-    private final CollectionMenu collection = new CollectionMenu();   // I / Tab: the memory items (Dawon)
+    private final CollectionMenu collection = new CollectionMenu();   // Tab / I: the memory items (Dawon)
+
+    // ---------- the puppet theatre between day and night (see DayNightCurtain) ----------
+    private final DayNightCurtain curtain = new DayNightCurtain();
+
+    // ---------- saving (see SaveSystem) ----------
+    private List<String> loadedSeen = null;                  // from a loaded save, used once the room is built
+    private float[] loadedSpot = null;                        // where Ageha stood in the loaded save
+    private String loadedFacing = "down";
+    private boolean pictureWanted = false;                    // take the save picture at the end of this frame's room
 
     // ---------- setting up ----------
     protected ExploreScreen(String textureName, String imagePath, float imgW, float imgH) {
@@ -116,7 +127,6 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             GameApp.addTexture(portrait, "textures/portraits/" + portrait + ".png");
         }
         DialogueBox.loadAssets();
-        Hud.loadAssets();              // day + "[I] Collection" (Dawon)
         Sfx.load();
         if (music() != null) {
             Bgm.play(music(), MUSIC_VOLUME);   // the same music keeps going from room to room
@@ -132,6 +142,10 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             clicks = new ClickToWalk(map, ageha.width(), picture);  // for finding a way around furniture when clicking
             built = true;
         }
+        if (loadedSeen != null) {
+            interactions.markSeen(loadedSeen);    // a loaded save: what he had looked at already
+            loadedSeen = null;
+        }
         for (Npc npc : npcs) {
             npc.loadSprites();
         }
@@ -141,6 +155,12 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         addLights();
         night = new NightShade(light);
         placePlayer();
+        if (loadedSpot != null) {
+            ageha.x = loadedSpot[0];              // a loaded save: he stands where he stood when it was saved
+            ageha.y = loadedSpot[1];
+            ageha.facing = loadedFacing;
+            loadedSpot = null;
+        }
         stopWalking();
         ageha.tint = light.newTint();
         for (Npc npc : npcs) {
@@ -160,6 +180,75 @@ public abstract class ExploreScreen extends ScalableGameScreen {
     protected void onTextFinished() { }
     /** Every frame (not while paused): for characters that move on their own while the player walks. */
     protected void updateRoom(float delta) { }
+
+    /**
+     * Plays the day/night curtain over the whole screen (the player can't do anything meanwhile).
+     * reveal = afterwards the place fades in (false: it ends black); whenDone runs at the end (may be null).
+     */
+    protected void playCurtain(DayNightCurtain.Kind kind, boolean reveal, Runnable whenDone) {
+        playCurtain(kind, reveal, whenDone, 0);
+    }
+
+    /** ... with blackFirst seconds of plain black before it (e.g. right after a minigame). */
+    protected void playCurtain(DayNightCurtain.Kind kind, boolean reveal, Runnable whenDone, float blackFirst) {
+        stopWalking();
+        curtain.start(kind, reveal, whenDone, blackFirst);
+    }
+
+    protected boolean curtainPlaying() {
+        return curtain.isPlaying();
+    }
+
+    // ---------- saving and loading (see SaveSystem) ----------
+    /** The name of this place in the journal (e.g. "Ageha's Room"). */
+    protected String placeName() {
+        return getClass().getSimpleName();
+    }
+
+    /** A place's own things to save (e.g. "the safe is open"): data.put("safeOpen", safeOpen). */
+    protected void saveRoom(SaveData data) { }
+
+    /** A place's own things from a save: safeOpen = data.getBoolean("safeOpen", false). */
+    protected void loadRoom(SaveData data) { }
+
+    /** Takes the picture of the place for the next save (this frame, before the text box is drawn). */
+    protected void takeSavePicture() {
+        pictureWanted = true;
+    }
+
+    /**
+     * Saves the whole game on this page of the journal (1 ... 7), with Ageha where he stands now, and the
+     * picture taken with takeSavePicture(). Returns false when it could not be saved.
+     */
+    protected boolean saveGame(int page) {
+        return SaveSystem.save(page, getClass().getSimpleName(), placeName(), picture.imagePath, ageha.x, ageha.y, ageha.facing);
+    }
+
+    /** The automatic save (after a minigame), with Ageha where he stands now. */
+    protected void autosave() {
+        SaveSystem.autosave(getClass().getSimpleName(), placeName(), picture.imagePath, ageha.x, ageha.y, ageha.facing);
+    }
+
+    /** Writes what happened in this place into a save (what he looked at, and saveRoom). */
+    public void saveTo(SaveData data) {
+        List<String> seen = built ? interactions.seenNames() : loadedSeen;   // a place not visited since loading: as loaded
+        if (seen != null) {
+            data.putList("seen", seen);
+        }
+        saveRoom(data);
+    }
+
+    /** Puts back what happened in this place from a save. */
+    public void loadFrom(SaveData data) {
+        loadedSeen = data.getList("seen");
+        loadRoom(data);
+    }
+
+    /** A loaded save: the next time this place is shown, Ageha stands here (world units, like ageha.x / y). */
+    public void startAt(float x, float y, String facing) {
+        loadedSpot = new float[]{x, y};
+        loadedFacing = facing;
+    }
 
     // ---------- making the room: things to look at, doors, ways out, furniture ----------
     /** Looking at things is Ageha's inner voice: no name, no portrait. */
@@ -373,12 +462,16 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         super.render(delta);
         travel.update(delta);
         Bgm.update(delta);
-        if (!pauseMenu.isOpen()) {
+        if (!pauseMenu.isOpen() && !collection.isOpen()) {
             updateRoom(delta);              // things that move by themselves (the player can still walk)
+            SaveSystem.countPlayTime(delta);
         }
+        curtain.update(delta);              // the day/night curtain runs on, also while the screen fades in
 
         if (travel.busy()) {
             stopWalking();                  // no walking or looking while the screen fades
+        } else if (curtain.isPlaying()) {
+            stopWalking();                  // the curtain covers everything: nothing to do until it is over
         } else if (pauseMenu.isOpen()) {
             stopWalking();                  // the game stands still while the Esc menu is open
             PauseMenu.Result result = pauseMenu.update(getMouseX(), getMouseY(), getWorldWidth(), getWorldHeight());
@@ -404,7 +497,7 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             pauseMenu.open(getMouseX(), getMouseY());   // Esc while walking around: the pause menu
         } else if (CollectionMenu.toggleKey()) {
             stopWalking();
-            collection.open(getMouseX(), getMouseY());  // I / Tab while walking around: the collection
+            collection.open(getMouseX(), getMouseY());  // Tab / I while walking around: the collection
         } else {
             walkAround(delta);
         }
@@ -436,19 +529,25 @@ public abstract class ExploreScreen extends ScalableGameScreen {
         }
         sorter.drawAll();
         night.render(getWorldWidth(), getWorldHeight());
+        // the picture for a save: the place as it is now, before the text box and menus are drawn over it
+        Rectangle roomArea = imageRect(0, 0, imgW, imgH);   // only the room picture, not the black around it
+        if (pictureWanted) {
+            pictureWanted = false;
+            SaveScreenshot.take(roomArea, getWorldWidth(), getWorldHeight());
+        } else if (SaveSystem.wantsAutosavePicture() && !travel.busy()) {
+            SaveSystem.takeAutosavePicture(roomArea, getWorldWidth(), getWorldHeight());   // it was black at the autosave
+        }
 
         // No "E" hint on screen: the player has to think of pressing E themselves.
         // When Ageha really stands behind the box, his inner voice is shown at the top instead.
         dialogue.keepClearOf(ageha.x, ageha.y, ageha.width(), getWorldWidth());
-        // the day (top left) and "[I] Collection" (bottom right), hidden while anything else is on screen (Dawon)
-        boolean hudVisible = !dialogue.isActive() && !overlayOpen() && !collection.isOpen()
-                && !pauseMenu.isOpen() && !agehaHidden && !travel.busy();
-        Hud.render(delta, getWorldWidth(), getWorldHeight(), hudVisible);
         dialogue.render(getWorldWidth(), getWorldHeight());
         renderOverlay();
         collection.render(getWorldWidth(), getWorldHeight());
         pauseMenu.render(getWorldWidth(), getWorldHeight());
+        SaveSystem.renderNote(delta, getWorldWidth());   // "Autosaved" in the corner after a minigame
         travel.render(getWorldWidth(), getWorldHeight());
+        curtain.render(getWorldWidth(), getWorldHeight());     // over everything
         ClickEffect.updateAndDraw(getMouseX(), getMouseY());   // little white circle where you click
 
         // Switch screens only at the very end of the frame, after everything is drawn.
@@ -548,8 +647,8 @@ public abstract class ExploreScreen extends ScalableGameScreen {
             prop.dispose();
         }
         DialogueBox.disposeAssets();
-        Hud.disposeAssets();
         light.dispose();
         night.dispose();
+        curtain.dispose();
     }
 }

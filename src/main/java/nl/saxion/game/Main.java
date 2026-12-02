@@ -1,13 +1,15 @@
 package nl.saxion.game;
 
+import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
 import nl.saxion.game.eclosion.items.Items;
+import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.minigames.Floor1FlowerScreen;
-import nl.saxion.game.eclosion.minigames.MiniGame2;
+import nl.saxion.game.eclosion.minigames.FindOddColor;
+import nl.saxion.game.eclosion.minigames.PianoMemory;
 import nl.saxion.game.eclosion.rooms.AgehaRoomScreen;
 import nl.saxion.game.eclosion.rooms.CorridorScreen;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
-import nl.saxion.game.eclosion.ui.NightClock;
 import nl.saxion.game.eclosion.ui.Settings;
 import nl.saxion.game.eclosion.ui.TitleScreen;
 import nl.saxion.gameapp.GameApp;
@@ -29,17 +31,24 @@ public class Main {
      * so a new game really starts from the beginning (Niri at the door again, nothing seen yet, day).
      */
     public static void addStoryScreens() {
-        TimeOfDay.startDay();
-        NightClock.reset();     // day 1 again (Dawon)
-        Items.reset();          // no memory items found yet (Dawon)
+        TimeOfDay.newGame();
+        Items.reset();          // no memory items found yet (Dawon's collection)
+        SaveSystem.newGame();
 
-        // Floor 1 (ground floor): the places Ageha walks around in
-        GameApp.addScreen("AgehaRoomScreen", new AgehaRoomScreen());
-        GameApp.addScreen("CorridorScreen", new CorridorScreen());
-        GameApp.addScreen("MainHallScreen", new MainHallScreen());
+        // Floor 1 (ground floor): the places Ageha walks around in (also known to the save system)
+        addPlace("AgehaRoomScreen", new AgehaRoomScreen());
+        addPlace("CorridorScreen", new CorridorScreen());
+        addPlace("MainHallScreen", new MainHallScreen());
 
         // Minigames (started from Bluma's options in the main hall)
         GameApp.addScreen("Floor1FlowerScreen", new Floor1FlowerScreen());   // minigame 1 (from Dawon's branch)
-        GameApp.addScreen("MiniGame2", new MiniGame2());                     // minigame 2 (from Giang's branch)
+        GameApp.addScreen("FindOddColor", new FindOddColor());               // minigame 2 (from Giang's branch)
+        GameApp.addScreen("PianoMemory", new PianoMemory());                 // minigame 3 (from Giang's branch)
+    }
+
+    /** A place Ageha can walk around in: a screen, and saved with every save (see SaveSystem). */
+    private static void addPlace(String name, ExploreScreen place) {
+        GameApp.addScreen(name, place);
+        SaveSystem.addPlace(name, place);
     }
 }

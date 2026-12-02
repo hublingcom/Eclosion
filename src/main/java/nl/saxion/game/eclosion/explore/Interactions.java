@@ -95,6 +95,22 @@ public class Interactions {
         return best;
     }
 
+    /** The names of the things Ageha has looked at (for a save). */
+    public List<String> seenNames() {
+        List<String> names = new ArrayList<>();
+        for (Interactable item : items) {
+            if (item.seen) names.add(item.name);
+        }
+        return names;
+    }
+
+    /** Loading a save: these things were looked at already (they show their "again" text). */
+    public void markSeen(List<String> names) {
+        for (Interactable item : items) {
+            item.seen = names.contains(item.name);
+        }
+    }
+
     /** Looks at an item (its text in the dialogue box) or runs a special thing's action. */
     public void lookAt(Interactable item, DialogueBox dialogue) {
         if (item.action != null) {

@@ -3,9 +3,13 @@ package nl.saxion.game.eclosion.rooms;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 import nl.saxion.game.eclosion.audio.Sfx;
+import nl.saxion.game.eclosion.explore.DayNightCurtain;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.Npc;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.save.SaveData;
+import nl.saxion.game.eclosion.save.SaveMenu;
+import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.DialogueLine;
 import nl.saxion.game.eclosion.ui.SafeKeypad;
 
@@ -22,6 +26,7 @@ import static nl.saxion.game.eclosion.rooms.BedCutscene.EMPTY_BED;
  *   3. after that the door leads to the corridor;
  *   4. after a minigame it is night (see TimeOfDay): E at the bed and he sleeps until the morning.
  * The safe opens a keypad: the player types the 6-digit code (SAFE_CODE).
+ * The journal on the desk saves the game: it asks first, then shows the 7 pages (see {@link SaveMenu}).
  *
  * Positions are IMAGE pixels of the room picture (1670 x 942).
  */
@@ -35,6 +40,8 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     // ---------- the cutscenes in bed (the opening, going to sleep) ----------
     private final BedCutscene bedScene = new BedCutscene(this);
     private boolean flowerDreamSeen = false;                 // the dream after the flower minigame (once per game)
+    /** The dream after the flower minigame (Ageha and Hal) is taken out of the game for now: true brings it back. */
+    private static final boolean FLOWER_DREAM_ON = false;
 
     // ---------- Niri at the door ----------
     private static final float DOOR_X = 944;                 // image x of the middle of the door
@@ -65,6 +72,9 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     private boolean safeOpen = false;
     private boolean safeSeen = false;
     private boolean keypadAfterText = false;                 // open the keypad when the current text ends
+
+    // ---------- the journal on the desk: saving ----------
+    private final SaveMenu journal = new SaveMenu();
 
     public AgehaRoomScreen() {
         super("ageha_room", "textures/rooms/ageha_room.png", 1670, 942);
@@ -110,10 +120,8 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
         addItem("Window", imageRect(808, 145, 36, 150),
                 lines("The curtains are closed.", "Even the light coming through them is red."),
                 lines("I don't want to open them."));
-        // PLACEHOLDER: the journal is still in development
-        addItem("Journal", desk,
-                lines("(The journal is not made yet.)"),
-                lines("(The journal is not made yet.)"));
+        // the journal: E asks if the player wants to save, then shows the pages
+        addSpecial("Journal", desk, this::useJournal);
         addItem("Wardrobe", imageRect(1097, 162, 137, 158),
                 lines("My clothes.", "They all look the same."),
                 lines("Same clothes as yesterday."));
@@ -138,9 +146,9 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
 
     @Override
     protected void placePlayer() {
-        if ("CorridorScreen".equals(arrivedFrom())) {
+        if ("CorridorScreen".equals(arrivedFrom()) || SaveSystem.FROM_SAVE.equals(arrivedFrom())) {
             placeFeetAtImage(944, 672, "up");    // just inside the door, coming in from the corridor
-            outOfBed();
+            outOfBed();                          // (a loaded save: he stands where he saved, see ExploreScreen)
         } else {
             placeFeetAtImage(604, 467, "right"); // start of the game: by the bed, next to the nightstand ...
             agehaHidden = true;                  // ... but first he is still asleep in the bed
@@ -190,6 +198,16 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     }
 
     @Override
+    public void playMorningCurtain() {
+        playCurtain(DayNightCurtain.Kind.MORNING, false, null);   // ends black; the cutscene shows the morning
+    }
+
+    @Override
+    public boolean morningCurtainPlaying() {
+        return curtainPlaying();
+    }
+
+    @Override
     public void outOfBed() {
         agehaHidden = false;
         showBedPicture(EMPTY_BED);
@@ -199,13 +217,50 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     /** By day he doesn't want to rest; at night he goes to sleep (and the next day starts). */
     private void useBed() {
         if (TimeOfDay.isNight()) {
-            boolean dream = TimeOfDay.isFlowerNight() && !flowerDreamSeen;   // the dream plays once
+            boolean dream = FLOWER_DREAM_ON && TimeOfDay.isFlowerNight() && !flowerDreamSeen;   // the dream plays once
             flowerDreamSeen |= dream;
             bedScene.startSleeping(dream);
         } else {
             Sfx.play(Sfx.EXAMINE);
             dialogue.start(lines("I don't feel like resting now..."));
         }
+    }
+
+    // ---------- the journal ----------
+    /** E at the journal: "Do you want to save?" Yes opens the pages, No does nothing. */
+    private void useJournal() {
+        Sfx.play(Sfx.EXAMINE);
+        takeSavePicture();                       // the room as it is now (without the text box) for the save
+        dialogue.start(lines("Do you want to save?"));
+        dialogue.ask(choice -> {
+            if (choice == 0) {
+                journal.openToSave(this::saveGame, getMouseX(), getMouseY());
+            }
+        }, "Yes", "No");
+    }
+
+    // ---------- saving: what happened in this room ----------
+    @Override
+    protected String placeName() {
+        return "Ageha's Room";
+    }
+
+    @Override
+    protected void saveRoom(SaveData data) {
+        data.put("niriMet", niriMet);
+        data.put("mirrorSeen", mirrorSeen);
+        data.put("safeSeen", safeSeen);
+        data.put("safeOpen", safeOpen);
+        data.put("flowerDreamSeen", flowerDreamSeen);
+    }
+
+    @Override
+    protected void loadRoom(SaveData data) {
+        niriMet = data.getBoolean("niriMet", false);
+        mirrorSeen = data.getBoolean("mirrorSeen", false);
+        safeSeen = data.getBoolean("safeSeen", false);
+        safeOpen = data.getBoolean("safeOpen", false);
+        flowerDreamSeen = data.getBoolean("flowerDreamSeen", false);
     }
 
     // ---------- Niri at the door (after the wake-up) ----------
@@ -349,6 +404,7 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     protected boolean overlayOpen() {
         return (bedScene.isPlaying() && !bedScene.isWaitingForText())
                 || keypad.isOpen()
+                || journal.isOpen()
                 || (doorScene != DoorScene.NONE && doorScene != DoorScene.TALKING);
     }
 
@@ -362,6 +418,10 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
             updateDoorScene(delta);
             return;
         }
+        if (journal.isOpen()) {
+            journal.update(getMouseX(), getMouseY(), getWorldWidth(), getWorldHeight());
+            return;
+        }
         SafeKeypad.Result result = keypad.update(delta, getMouseX(), getMouseY(), getWorldWidth(), getWorldHeight());
         if (result == SafeKeypad.Result.CORRECT) {
             safeOpen = true;
@@ -373,5 +433,6 @@ public class AgehaRoomScreen extends ExploreScreen implements BedCutscene.Room {
     protected void renderOverlay() {
         bedScene.render(getWorldWidth(), getWorldHeight());
         keypad.render(getMouseX(), getMouseY(), getWorldWidth(), getWorldHeight());
+        journal.render(getWorldWidth(), getWorldHeight());
     }
 }

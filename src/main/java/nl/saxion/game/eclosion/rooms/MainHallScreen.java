@@ -2,6 +2,7 @@ package nl.saxion.game.eclosion.rooms;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
+import nl.saxion.game.eclosion.explore.DayNightCurtain;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.Interactable;
 import nl.saxion.game.eclosion.explore.Npc;
@@ -15,6 +16,7 @@ import nl.saxion.game.eclosion.ui.DialogueLine;
  * Positions are IMAGE pixels of the main hall picture (1669 x 942).
  * Items to look at: window, TV, wine, cat bed and bowls. Bluma: talk (minigames). Niri: a short "Hey!".
  * After a minigame it is night: Niri is gone, Bluma only tells Ageha to go to sleep (no minigames).
+ * Coming back from a minigame the game saves by itself (the autosave, see SaveSystem).
  */
 public class MainHallScreen extends ExploreScreen {
 
@@ -130,9 +132,11 @@ public class MainHallScreen extends ExploreScreen {
 
     @Override
     protected void placePlayer() {
+        boolean evening = false;
         if (FROM_MINIGAME.equals(arrivedFrom())) {
             if (TimeOfDay.takeMinigamePlayed()) {
                 TimeOfDay.startNight();           // a minigame was played: it is night, time to sleep
+                evening = true;                   // ... the evening curtain plays, then the game saves by itself
             }
             placeFeetAtImage(295, 395, "up");     // back from a minigame: in front of Bluma (and Niri by day)
         } else {
@@ -147,12 +151,23 @@ public class MainHallScreen extends ExploreScreen {
             blockNpc(niri);
         }
         niriItem.enabled = !TimeOfDay.isNight();
+        if (evening) {
+            // the sun goes down in the puppet theatre, then the hall at night and the autosave
+            // (after every minigame, the "Autosave" page of the journal)
+            // 1 s of black after the minigame, then the curtain, then the hall at night
+            playCurtain(DayNightCurtain.Kind.EVENING, true, this::autosave, 1f);
+        }
+    }
+
+    @Override
+    protected String placeName() {
+        return "Main Hall";
     }
 
     // ---------- talking to Bluma ----------
     /**
      * Talking to Bluma: with portraits, Ageha on the LEFT and Bluma on the RIGHT.
-     * She only says "...", then the three options appear.
+     * She only says "...", then the options appear (the three minigames, Exit).
      * At night she only tells him to go to sleep (no minigames until the next day).
      */
     private void talkToBluma() {
@@ -164,8 +179,8 @@ public class MainHallScreen extends ExploreScreen {
             return;
         }
         dialogue.start(bluma(BLUMA_PORTRAIT, "..."));
-        // under her line, three options
-        dialogue.ask(this::blumaChoice, "Minigame 1", "Minigame 2", "Exit");
+        // under her line, the options
+        dialogue.ask(this::blumaChoice, "Minigame 1", "Minigame 2", "Minigame 3", "Exit");
     }
 
     private void blumaChoice(int choice) {
@@ -174,16 +189,20 @@ public class MainHallScreen extends ExploreScreen {
             startMinigame(1);
         } else if (choice == 1) {
             startMinigame(2);
+        } else if (choice == 2) {
+            startMinigame(3);
         }
-        // choice 2 = Exit: the conversation just ends
+        // choice 3 = Exit: the conversation just ends
     }
 
     /** Fades over to the minigame. When it is done, Ageha comes back here, in front of Bluma and Niri. */
     private void startMinigame(int number) {
         if (number == 1) {
             goTo("Floor1FlowerScreen");   // Minigame 1: "Queen of the Night" (Dawon)
+        } else if (number == 2) {
+            goTo("FindOddColor");         // Minigame 2: find the odd colour (Giang)
         } else {
-            goTo("MiniGame2");            // Minigame 2: find the odd colour (Giang)
+            goTo("PianoMemory");          // Minigame 3: the ghost piano (Giang)
         }
     }
 

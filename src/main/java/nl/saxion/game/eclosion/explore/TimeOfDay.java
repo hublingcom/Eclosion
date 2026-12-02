@@ -18,8 +18,28 @@ public final class TimeOfDay {
     private static boolean night = false;
     private static boolean minigamePlayed = false;   // a minigame round ended since the last check
     private static boolean flowerNight = false;      // tonight comes after the flower minigame (its dream plays)
+    private static int day = 1;                      // which day it is (the journal shows it)
 
     private TimeOfDay() {
+    }
+
+    /** A new game: day 1, daytime (Main.addStoryScreens calls this). */
+    public static void newGame() {
+        startDay();
+        day = 1;
+    }
+
+    /** Which day it is: 1 at the start, one more after each night. */
+    public static int day() {
+        return day;
+    }
+
+    /** Loading a save: the day and the night as they were. */
+    public static void restore(int savedDay, boolean savedNight, boolean savedFlowerNight) {
+        day = savedDay;
+        night = savedNight;
+        flowerNight = savedFlowerNight;
+        minigamePlayed = false;
     }
 
     /** The flower minigame calls this when a round is over: tonight Ageha dreams (BedCutscene.FLOWER_DREAM_NIGHT). */
@@ -41,7 +61,9 @@ public final class TimeOfDay {
         night = true;
     }
 
+    /** The morning after a night (and the start of a new game): one day further. */
     public static void startDay() {
+        day++;
         night = false;
         minigamePlayed = false;
         flowerNight = false;
