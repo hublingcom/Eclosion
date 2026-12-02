@@ -37,6 +37,13 @@ public class ScreenFader {
         alpha = 1;
     }
 
+    /** Stops at once, nothing drawn (used when a cutscene is skipped). */
+    public void clear() {
+        state = State.NONE;
+        timer = 0;
+        alpha = 0;
+    }
+
     public boolean busy() {
         return state != State.NONE;
     }
