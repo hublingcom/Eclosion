@@ -1,0 +1,382 @@
+package nl.saxion.game.eclosion.minigames.kitchen;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import nl.saxion.gameapp.GameApp;
+
+import java.util.List;
+
+public class CookingBoardUI {
+
+    private ShapeRenderer shapeRenderer;
+    private float revealTime = 0f;
+
+    public void create() {
+        shapeRenderer = new ShapeRenderer();
+    }
+
+    // --------------------------------
+    // COOKING SLOTS
+    // --------------------------------
+
+    public void drawSlots(
+            List<String> slots,
+            float slotWidth,
+            float slotHeight,
+            float gap,
+            float slotY
+    ) {
+
+        float totalWidth = (slotWidth * slots.size())
+                + (gap * (slots.size() - 1));
+
+        float startX = (1280 - totalWidth) / 2f;
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        shapeRenderer.setColor(0.18f, 0.09f, 0.20f, 1f);
+
+        for (int i = 0; i < slots.size(); i++) {
+            float x = startX + i * (slotWidth + gap);
+            shapeRenderer.rect(x, slotY, slotWidth, slotHeight);
+        }
+
+        shapeRenderer.end();
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        for (int i = 0; i < slots.size(); i++) {
+
+            float x = startX + i * (slotWidth + gap);
+
+            shapeRenderer.setColor(0.95f, 0.65f, 0.82f, 1f);
+            shapeRenderer.rect(x, slotY, slotWidth, slotHeight);
+
+            shapeRenderer.setColor(0.65f, 0.35f, 0.58f, 0.8f);
+            shapeRenderer.rect(
+                    x + 7,
+                    slotY + 7,
+                    slotWidth - 14,
+                    slotHeight - 14
+            );
+
+            shapeRenderer.setColor(1f, 0.72f, 0.88f, 1f);
+
+            shapeRenderer.line(x + 12, slotY + slotHeight - 20,
+                    x + 12, slotY + slotHeight - 12);
+
+            shapeRenderer.line(x + 12, slotY + slotHeight - 12,
+                    x + 20, slotY + slotHeight - 12);
+
+            shapeRenderer.line(x + slotWidth - 12, slotY + 12,
+                    x + slotWidth - 12, slotY + 20);
+
+            shapeRenderer.line(x + slotWidth - 12, slotY + 12,
+                    x + slotWidth - 20, slotY + 12);
+        }
+
+        shapeRenderer.end();
+
+        GameApp.startSpriteRendering();
+
+        for (int i = 0; i < slots.size(); i++) {
+
+            float x = startX + i * (slotWidth + gap);
+
+            GameApp.drawText(
+                    "Fraunces",
+                    String.valueOf(i + 1),
+                    x + 12,
+                    slotY + slotHeight - 15,
+                    Color.WHITE
+            );
+
+            String ingredient = slots.get(i);
+
+            if (ingredient != null && !ingredient.isEmpty()) {
+
+                String textureKey = ingredient
+                        .toLowerCase()
+                        .replace(" ", "_");
+
+                GameApp.drawTexture(
+                        textureKey,
+                        x + 35,
+                        slotY + 30,
+                        slotWidth - 70,
+                        slotHeight - 65
+                );
+            }
+        }
+
+        GameApp.endSpriteRendering();
+    }
+
+    // --------------------------------
+    // CREATE YOUR RECIPE TITLE
+    // --------------------------------
+
+    public void drawTitle() {
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapeRenderer.setColor(0.16f, 0.055f, 0.18f, 1f);
+        shapeRenderer.rect(440, 590, 400, 65);
+
+        shapeRenderer.end();
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        shapeRenderer.setColor(0.95f, 0.60f, 0.80f, 1f);
+        shapeRenderer.rect(440, 590, 400, 65);
+
+        shapeRenderer.setColor(0.65f, 0.32f, 0.58f, 1f);
+        shapeRenderer.rect(448, 598, 384, 49);
+
+        shapeRenderer.setColor(1f, 0.72f, 0.88f, 1f);
+
+        shapeRenderer.line(465, 622, 490, 622);
+        shapeRenderer.line(790, 622, 815, 622);
+
+        shapeRenderer.end();
+
+        GameApp.startSpriteRendering();
+
+        GameApp.drawText(
+                "Fraunces",
+                "CREATE YOUR RECIPE",
+                506,
+                614,
+                Color.WHITE
+        );
+
+        GameApp.endSpriteRendering();
+    }
+
+    // --------------------------------
+    // SUBMIT RECIPE BUTTON
+    // --------------------------------
+
+    public void drawSubmitButton() {
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapeRenderer.setColor(0.16f, 0.055f, 0.18f, 1f);
+        shapeRenderer.rect(510, 65, 260, 75);
+
+        shapeRenderer.end();
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        shapeRenderer.setColor(0.95f, 0.60f, 0.80f, 1f);
+        shapeRenderer.rect(510, 65, 260, 75);
+
+        shapeRenderer.setColor(0.65f, 0.32f, 0.58f, 1f);
+        shapeRenderer.rect(517, 72, 246, 61);
+
+        shapeRenderer.setColor(1f, 0.72f, 0.88f, 1f);
+
+        // Left decorative diamond
+        shapeRenderer.line(530, 102, 538, 110);
+        shapeRenderer.line(538, 110, 546, 102);
+        shapeRenderer.line(546, 102, 538, 94);
+        shapeRenderer.line(538, 94, 530, 102);
+
+        // Right decorative diamond
+        shapeRenderer.line(734, 102, 742, 110);
+        shapeRenderer.line(742, 110, 750, 102);
+        shapeRenderer.line(750, 102, 742, 94);
+        shapeRenderer.line(742, 94, 734, 102);
+
+        shapeRenderer.end();
+
+        GameApp.startSpriteRendering();
+
+        // Shorter text so it fits comfortably
+        GameApp.drawText(
+                "Fraunces",
+                "SUBMIT",
+                592,
+                94,
+                Color.WHITE
+        );
+
+        GameApp.endSpriteRendering();
+    }
+
+    // --------------------------------
+    // FINISHED MEAL REVEAL
+    // --------------------------------
+
+    public void drawMealReveal(String mealName) {
+
+        // Advance the animation
+        revealTime += Gdx.graphics.getDeltaTime();
+
+        float progress = Math.min(revealTime / 1.2f, 1f);
+
+        // Food image grows into position
+        float imageSize = 220f * (0.65f + 0.35f * progress);
+
+        float imageX = 640 - imageSize / 2f;
+        float imageY = 350 - imageSize / 2f;
+
+        float pulse = (float) Math.sin(revealTime * 3f);
+
+        // --------------------------------
+        // PANEL AND MAGICAL GLOW
+        // --------------------------------
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+
+        // Reveal panel
+        shapeRenderer.setColor(0.12f, 0.045f, 0.14f, 0.97f);
+        shapeRenderer.rect(390, 155, 500, 390);
+
+        // Large glowing circles behind the food
+        shapeRenderer.setColor(0.45f, 0.12f, 0.48f, 0.20f);
+        shapeRenderer.circle(640, 350, 155 + pulse * 8);
+
+        shapeRenderer.setColor(0.75f, 0.20f, 0.55f, 0.20f);
+        shapeRenderer.circle(640, 350, 125 + pulse * 6);
+
+        shapeRenderer.setColor(0.95f, 0.45f, 0.75f, 0.16f);
+        shapeRenderer.circle(640, 350, 95 + pulse * 4);
+
+        // Floating magical particles
+        for (int i = 0; i < 32; i++) {
+
+            float angle = (float) (i * Math.PI * 2 / 32)
+                    + revealTime * 0.8f;
+
+            float distance = 105 + (float) Math.sin(
+                    revealTime * 2 + i
+            ) * 30;
+
+            float particleX = 640
+                    + (float) Math.cos(angle) * distance;
+
+            float particleY = 350
+                    + (float) Math.sin(angle) * distance;
+
+            float particleSize = 2.5f
+                    + (float) Math.abs(Math.sin(revealTime * 3 + i)) * 3f;
+
+            shapeRenderer.setColor(
+                    1f,
+                    0.55f + (i % 3) * 0.12f,
+                    0.85f,
+                    0.85f
+            );
+
+            shapeRenderer.circle(
+                    particleX,
+                    particleY,
+                    particleSize
+            );
+        }
+
+        shapeRenderer.end();
+
+        // --------------------------------
+        // GLOWING FRAME
+        // --------------------------------
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        shapeRenderer.setColor(0.95f, 0.60f, 0.80f, 1f);
+        shapeRenderer.rect(390, 155, 500, 390);
+
+        shapeRenderer.setColor(0.65f, 0.32f, 0.58f, 1f);
+        shapeRenderer.rect(400, 165, 480, 370);
+
+        shapeRenderer.setColor(1f, 0.72f, 0.88f, 1f);
+
+        shapeRenderer.line(425, 485, 855, 485);
+        shapeRenderer.line(425, 190, 855, 190);
+
+        shapeRenderer.end();
+
+        // --------------------------------
+        // FOOD IMAGE AND TEXT
+        // --------------------------------
+
+        String textureKey = getMealTexture(mealName);
+
+        GameApp.startSpriteRendering();
+
+        // Reveal heading
+        GameApp.drawText(
+                "Fraunces",
+                "YOU MADE...",
+                550,
+                505,
+                new Color(1f, 0.85f, 0.95f, progress)
+        );
+
+        // Finished meal image
+        if (textureKey != null) {
+
+            GameApp.drawTexture(
+                    textureKey,
+                    imageX,
+                    imageY,
+                    imageSize,
+                    imageSize
+            );
+        }
+
+        // Meal name
+        GameApp.drawText(
+                "Fraunces",
+                mealName,
+                490,
+                200,
+                new Color(1f, 0.91f, 0.97f, progress)
+        );
+
+        GameApp.endSpriteRendering();
+    }
+
+    // --------------------------------
+    // MATCH MEAL TO TEXTURE
+    // --------------------------------
+
+    private String getMealTexture(String mealName) {
+
+        if (mealName == null) {
+            return null;
+        }
+
+        String name = mealName.toLowerCase();
+
+        if (name.contains("tomato")) {
+            return "tomato_pasta";
+        }
+
+        if (name.contains("grilled")) {
+            return "grilled_cheese";
+        }
+
+        if (name.contains("chicken") || name.contains("rice")) {
+            return "rice_bowl";
+        }
+
+        return null;
+    }
+
+    // --------------------------------
+    // DISPOSE
+    // --------------------------------
+
+    public void dispose() {
+
+        if (shapeRenderer != null) {
+            shapeRenderer.dispose();
+            shapeRenderer = null;
+        }
+    }
+    public void resetReveal() {
+        revealTime = 0f;
+    }
+}
