@@ -1,0 +1,7 @@
+-Xmaxerrs
+3000
+-d
+/tmp/jc
+-sourcepath
+src/main/java
+src/main/java/nl/saxion/game/Main.java

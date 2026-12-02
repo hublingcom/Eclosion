@@ -167,7 +167,7 @@ public class MainHallScreen extends ExploreScreen {
     // ---------- talking to Bluma ----------
     /**
      * Talking to Bluma: with portraits, Ageha on the LEFT and Bluma on the RIGHT.
-     * She only says "...", then the options appear (the three minigames, Exit).
+     * She only says "...", then the options appear (the four minigames, Exit).
      * At night she only tells him to go to sleep (no minigames until the next day).
      */
     private void talkToBluma() {
@@ -180,7 +180,7 @@ public class MainHallScreen extends ExploreScreen {
         }
         dialogue.start(bluma(BLUMA_PORTRAIT, "..."));
         // under her line, the options
-        dialogue.ask(this::blumaChoice, "Minigame 1", "Minigame 2", "Minigame 3", "Exit");
+        dialogue.ask(this::blumaChoice, "Minigame 1", "Minigame 2", "Minigame 3", "Minigame 4", "Exit");
     }
 
     private void blumaChoice(int choice) {
@@ -191,8 +191,10 @@ public class MainHallScreen extends ExploreScreen {
             startMinigame(2);
         } else if (choice == 2) {
             startMinigame(3);
+        } else if (choice == 3) {
+            startMinigame(4);
         }
-        // choice 3 = Exit: the conversation just ends
+        // choice 4 = Exit: the conversation just ends
     }
 
     /** Fades over to the minigame. When it is done, Ageha comes back here, in front of Bluma and Niri. */
@@ -201,8 +203,10 @@ public class MainHallScreen extends ExploreScreen {
             goTo("Floor1FlowerScreen");   // Minigame 1: "Queen of the Night" (Dawon)
         } else if (number == 2) {
             goTo("FindOddColor");         // Minigame 2: find the odd colour (Giang)
-        } else {
+        } else if (number == 3) {
             goTo("PianoMemory");          // Minigame 3: the ghost piano (Giang)
+        } else {
+            goTo("KitchenScreen");        // Minigame 4: the kitchen, a quiz-based cooking game (Chidera)
         }
     }
 
