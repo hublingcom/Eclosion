@@ -22,7 +22,7 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
  * Ageha flies through a hedge maze at night and collects all the pollen. Shadows chase him.
  * The big moon flowers scare the shadows for a few seconds: then Ageha can chase them away.
  *
- * 3 rounds, each one harder (more shadows, faster, shorter moon flower time, fewer moon flowers).
+ * 3 rounds, each one harder: a bigger maze, more and faster shadows, shorter moon flower time.
  * 3 lives for the whole game. Clear all 3 rounds to win.
  *
  * Controls: arrow keys / WASD. A key pressed early is remembered: he turns at the next corner.
@@ -33,30 +33,79 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
 public class ShadowGarden extends ScalableGameScreen {
 
     // ---------- the maze ----------
-    // # = hedge, . = pollen, o = moon flower, - = door of the shadow house, P = Ageha's start, space = empty
-    // Row 9 is open on both sides: going out on the left comes back on the right (tunnel).
-    private static final String[] MAZE = {
-            "###################",
-            "#........#........#",
-            "#o##.###.#.###.##o#",
-            "#.................#",
-            "#.##.#.#####.#.##.#",
-            "#....#...#...#....#",
-            "####.###.#.###.####",
-            "####.#       #.####",
-            "####.# ##-## #.####",
-            "    .  #   #  .    ",
-            "####.# ##### #.####",
-            "####.#       #.####",
-            "####.# ##### #.####",
-            "#........#........#",
-            "#.##.###.#.###.##.#",
-            "#o.#.....P.....#.o#",
-            "##.#.#.#####.#.#.##",
-            "#....#...#...#....#",
-            "#.######.#.######.#",
-            "#.................#",
-            "###################"
+    // One maze per round. # = hedge, . = pollen, o = moon flower, - = door of the shadow house,
+    // P = Ageha's start, space = empty. Row 9 is open on both sides: out on the left, back on the right (tunnel).
+    // Rows 7-12 (the shadow house in the middle) must stay the same in every maze.
+    private static final String[][] MAZES = {
+            {   // round 1: an easy maze, long straight paths
+                "###################",
+                "#.................#",
+                "#.#######.#######.#",
+                "#o#######.#######o#",
+                "#.................#",
+                "####.####.####.####",
+                "####.###...###.####",
+                "####.#       #.####",
+                "####.# ##-## #.####",
+                "    .  #   #  .    ",
+                "####.# ##### #.####",
+                "####.#       #.####",
+                "####.# ##### #.####",
+                "#.................#",
+                "#.######.#.######.#",
+                "#o.......P.......o#",
+                "#.######.#.######.#",
+                "#.................#",
+                "###################",
+                "###################",
+                "###################"
+            },
+            {   // round 2: a bit more corners
+                "###################",
+                "#........#........#",
+                "#o###.#######.###o#",
+                "#.................#",
+                "#.###.#.###.#.###.#",
+                "#.....#.....#.....#",
+                "####.###...###.####",
+                "####.#       #.####",
+                "####.# ##-## #.####",
+                "    .  #   #  .    ",
+                "####.# ##### #.####",
+                "####.#       #.####",
+                "####.# ##### #.####",
+                "#........#........#",
+                "#.###.#.###.#.###.#",
+                "#o....#..P..#....o#",
+                "#.###.#.###.#.###.#",
+                "#.................#",
+                "###################",
+                "###################",
+                "###################"
+            },
+            {   // round 3: the full maze
+                "###################",
+                "#........#........#",
+                "#o##.###.#.###.##o#",
+                "#.................#",
+                "#.##.#.#####.#.##.#",
+                "#....#...#...#....#",
+                "####.###.#.###.####",
+                "####.#       #.####",
+                "####.# ##-## #.####",
+                "    .  #   #  .    ",
+                "####.# ##### #.####",
+                "####.#       #.####",
+                "####.# ##### #.####",
+                "#........#........#",
+                "#.##.###.#.###.##.#",
+                "#o.#.....P.....#.o#",
+                "##.#.#.#####.#.#.##",
+                "#....#...#...#....#",
+                "#.######.#.######.#",
+                "#.................#",
+                "###################"
+            }
     };
     private static final int W = 19, H = 21;
     private static final float T = 32;                        // one tile in world units
@@ -66,13 +115,12 @@ public class ShadowGarden extends ScalableGameScreen {
 
     // ---------- the 3 rounds: everything that gets harder ----------
     private static final int ROUNDS = 3;
-    private static final int[] SHADOWS = {2, 3, 4};                    // how many shadows hunt
-    private static final float[] SHADOW_SPEED = {0.72f, 0.84f, 0.95f}; // compared to Ageha
-    private static final float[] SCARED_TIME = {6f, 4.5f, 3f};         // seconds after a moon flower
-    private static final float[] SCATTER_TIME = {7f, 5f, 3f};          // shadows go to their corner
-    private static final float[] CHASE_TIME = {14f, 20f, 26f};         // shadows hunt Ageha
-    private static final float[] RELEASE_GAP = {5f, 3.5f, 2f};         // seconds between shadows leaving the house
-    private static final boolean[] TOP_FLOWERS = {true, true, false};  // round 3: only the 2 bottom moon flowers
+    private static final int[] SHADOWS = {1, 2, 2};                    // how many shadows hunt
+    private static final float[] SHADOW_SPEED = {0.6f, 0.66f, 0.72f};  // compared to Ageha
+    private static final float[] SCARED_TIME = {8f, 7f, 6f};           // seconds after a moon flower
+    private static final float[] SCATTER_TIME = {9f, 8f, 7f};          // shadows go to their corner
+    private static final float[] CHASE_TIME = {10f, 12f, 14f};         // shadows hunt Ageha
+    private static final float[] RELEASE_GAP = {5f, 5f, 5f};           // seconds between shadows leaving the house
 
     private static final float AGEHA_SPEED = 6.5f;            // tiles per second
     private static final int START_LIVES = 3;
@@ -213,8 +261,7 @@ public class ShadowGarden extends ScalableGameScreen {
         pollenLeft = 0;
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < W; x++) {
-                char c = MAZE[y].charAt(x);
-                if (c == 'o' && y < H / 2 && !TOP_FLOWERS[round]) c = '.';   // round 3: top moon flowers become pollen
+                char c = MAZES[round][y].charAt(x);
                 if (c == 'P') {
                     ageha.startX = x + 0.5f;
                     ageha.startY = y + 0.5f;
