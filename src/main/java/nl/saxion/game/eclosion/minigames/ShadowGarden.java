@@ -20,9 +20,10 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
 /**
  * MINIGAME 5 - "Shadow Garden" (Dawon). A Pac-Man style maze.
  * Ageha flies through a hedge maze at night and collects all the pollen. Shadows chase him.
- * The big moon flowers scare the shadows for a few seconds: then Ageha can chase them away.
+ * The big stars scare the shadows for a few seconds: then Ageha can chase them away.
+ * From round 2 there are 2 burgers in the maze: each one gives an extra life.
  *
- * 3 rounds, each one harder: a bigger maze, more and faster shadows, shorter moon flower time.
+ * 3 rounds, each one harder: a bigger maze, more and faster shadows, shorter star time.
  * 3 lives in every round; game over = try that round again. Clear all 3 rounds to win.
  *
  * Controls: arrow keys / WASD. A key pressed early is remembered: he turns at the next corner.
@@ -33,7 +34,7 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
 public class ShadowGarden extends ScalableGameScreen {
 
     // ---------- the maze ----------
-    // One maze per round. # = hedge, . = pollen, o = moon flower, - = door of the shadow house,
+    // One maze per round. # = hedge, . = pollen, o = star, h = burger (+1 life), - = door of the shadow house,
     // P = Ageha's start, space = empty. Row 9 is open on both sides: out on the left, back on the right (tunnel).
     // Rows 7-12 (the shadow house in the middle) must stay the same in every maze.
     private static final String[][] MAZES = {
@@ -64,7 +65,7 @@ public class ShadowGarden extends ScalableGameScreen {
                 "###################",
                 "#........#........#",
                 "#o###.#######.###o#",
-                "#.................#",
+                "#........h........#",
                 "#.###.#.###.#.###.#",
                 "#.....#.....#.....#",
                 "####.###...###.####",
@@ -78,7 +79,7 @@ public class ShadowGarden extends ScalableGameScreen {
                 "#.###.#.###.#.###.#",
                 "#o....#..P..#....o#",
                 "#.###.#.###.#.###.#",
-                "#.................#",
+                "#........h........#",
                 "###################",
                 "###################",
                 "###################"
@@ -87,7 +88,7 @@ public class ShadowGarden extends ScalableGameScreen {
                 "###################",
                 "#........#........#",
                 "#o##.###.#.###.##o#",
-                "#.................#",
+                "#........h........#",
                 "#.##.#.#####.#.##.#",
                 "#....#...#...#....#",
                 "####.###.#.###.####",
@@ -103,7 +104,7 @@ public class ShadowGarden extends ScalableGameScreen {
                 "##.#.#.#####.#.#.##",
                 "#....#...#...#....#",
                 "#.######.#.######.#",
-                "#.................#",
+                "#........h........#",
                 "###################"
             }
     };
@@ -117,13 +118,14 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final int ROUNDS = 3;
     private static final int[] SHADOWS = {1, 2, 2};                    // how many shadows hunt
     private static final float[] SHADOW_SPEED = {0.6f, 0.66f, 0.72f};  // compared to Ageha
-    private static final float[] SCARED_TIME = {8f, 7f, 6f};           // seconds after a moon flower
+    private static final float[] SCARED_TIME = {8f, 7f, 6f};           // seconds after a star
     private static final float[] SCATTER_TIME = {9f, 8f, 7f};          // shadows go to their corner
     private static final float[] CHASE_TIME = {10f, 12f, 14f};         // shadows hunt Ageha
     private static final float[] RELEASE_GAP = {5f, 5f, 5f};           // seconds between shadows leaving the house
 
     private static final float AGEHA_SPEED = 6.5f;            // tiles per second
     private static final int START_LIVES = 3;
+    private static final int MAX_LIVES = 5;                    // burgers can't give more than this
 
     // L, R, U, D (grid rows go DOWN, so up = -1)
     private static final int[] DX = {-1, 1, 0, 0};
@@ -172,6 +174,12 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final Color INK = new Color(0xefe8f4ff);
     private static final Color DIM = new Color(0xa99cbcff);
     private static final Color SCARED = new Color(0x4a6fc4ff);
+    private static final Color STAR = new Color(0xffe27aff);
+    private static final Color HEART_RED = new Color(0xe0303fff);
+    private static final Color BUN = new Color(0xd9913eff);
+    private static final Color PATTY = new Color(0x5a3222ff);
+    private static final Color CHEESE = new Color(0xf5c842ff);
+    private static final Color LETTUCE = new Color(0x6fae4aff);
     private static final Color DARKEN = new Color(0, 0, 0, 0.6f);
     private static final Color[] SHADOW_COLORS = {
             new Color(0xe0475bff),   // red: chases Ageha directly
@@ -452,6 +460,10 @@ public class ShadowGarden extends ScalableGameScreen {
             grid[y][x] = ' ';
             score += 10;
             pollenLeft--;
+        } else if (c == 'h') {                    // burger: one extra life (not needed to clear the round)
+            grid[y][x] = ' ';
+            if (lives < MAX_LIVES) lives++;
+            popups.add(new float[]{m.x, m.y, -1, 1.2f});
         } else if (c == 'o') {
             grid[y][x] = ' ';
             score += 50;
@@ -674,6 +686,7 @@ public class ShadowGarden extends ScalableGameScreen {
         for (Shadow s : shadows) {
             if (s != null && s.active) drawShadow(sr, s);
         }
+        drawHearts(sr);
         GameApp.endShapeRendering();
 
         GameApp.startSpriteRendering();
@@ -684,7 +697,8 @@ public class ShadowGarden extends ScalableGameScreen {
         drawSidePanels();
         for (float[] p : popups) {
             smallFont.setColor(PINK.r, PINK.g, PINK.b, Math.min(1, p[3] * 2));
-            drawCentered(smallFont, String.valueOf((int) p[2]), wx(p[0]), wy(p[1]) + 10 + (1 - p[3]) * 18);
+            String text = p[2] < 0 ? "+1 life" : String.valueOf((int) p[2]);
+            drawCentered(smallFont, text, wx(p[0]), wy(p[1]) + 10 + (1 - p[3]) * 18);
         }
         if (state == READY) {
             textFont.setColor(PINK);
@@ -726,7 +740,9 @@ public class ShadowGarden extends ScalableGameScreen {
                     sr.setColor(POLLEN);
                     sr.circle(px + T / 2, py + T / 2, 3.5f, 10);
                 } else if (c == 'o') {
-                    drawMoonFlower(sr, px + T / 2, py + T / 2);
+                    drawStar(sr, px + T / 2, py + T / 2);
+                } else if (c == 'h') {
+                    drawBurger(sr, px + T / 2, py + T / 2);
                 }
             }
         }
@@ -737,17 +753,59 @@ public class ShadowGarden extends ScalableGameScreen {
         return grid[y][x] == '#';
     }
 
-    private void drawMoonFlower(ShapeRenderer sr, float cx, float cy) {
+    /** The big pickup: a glowing yellow star that turns slowly. */
+    private void drawStar(ShapeRenderer sr, float cx, float cy) {
         float s = 1 + (float) Math.sin(time * 5) * 0.15f;
-        sr.setColor(MOON.r, MOON.g, MOON.b, 0.18f);
+        sr.setColor(STAR.r, STAR.g, STAR.b, 0.2f);
         sr.circle(cx, cy, 15 * s, 20);
-        sr.setColor(MOON);
-        for (int i = 0; i < 5; i++) {
-            double a = Math.PI * 2 * i / 5 + time * 0.8;
-            sr.circle(cx + (float) Math.cos(a) * 6 * s, cy + (float) Math.sin(a) * 6 * s, 5 * s, 12);
+        float outer = 12 * s, inner = 5 * s;
+        double turn = time * 0.8;
+        sr.setColor(STAR);
+        for (int i = 0; i < 5; i++) {                  // 5 points, each a triangle from the middle
+            double a = turn + Math.PI * 2 * i / 5 + Math.PI / 2;
+            double l = a - Math.PI / 5, r = a + Math.PI / 5;
+            sr.triangle(cx + (float) Math.cos(a) * outer, cy + (float) Math.sin(a) * outer,
+                    cx + (float) Math.cos(l) * inner, cy + (float) Math.sin(l) * inner,
+                    cx + (float) Math.cos(r) * inner, cy + (float) Math.sin(r) * inner);
         }
-        sr.setColor(AMBER);
-        sr.circle(cx, cy, 3.5f * s, 10);
+        sr.circle(cx, cy, inner, 12);
+        sr.setColor(MOON);
+        sr.circle(cx - 1.5f * s, cy + 1.5f * s, 1.8f * s, 8);
+    }
+
+    /** Extra life: a little burger that bobs up and down. */
+    private void drawBurger(ShapeRenderer sr, float cx, float cy) {
+        cy += (float) Math.sin(time * 4) * 2;
+        sr.setColor(0, 0, 0, 0.3f);
+        sr.ellipse(cx - 10, cy - 14, 20, 5);
+        sr.setColor(BUN);                                // bottom bun
+        sr.rect(cx - 10, cy - 10, 20, 5);
+        sr.setColor(PATTY);
+        sr.rect(cx - 11, cy - 5, 22, 5);
+        sr.setColor(CHEESE);
+        sr.triangle(cx - 11, cy, cx + 11, cy, cx + 4, cy - 4);
+        sr.setColor(LETTUCE);
+        for (int i = 0; i < 5; i++) sr.circle(cx - 9 + i * 4.5f, cy + 1, 2.4f, 8);
+        sr.setColor(BUN);                                // top bun
+        sr.circle(cx, cy + 3, 11, 20);
+        sr.rect(cx - 11, cy + 1, 22, 3);
+        sr.setColor(MOON);
+        sr.rect(cx - 5, cy + 8, 2, 1.5f);
+        sr.rect(cx + 1, cy + 10, 2, 1.5f);
+        sr.rect(cx + 5, cy + 7, 2, 1.5f);
+    }
+
+    /** A red heart for each life (next to "Lives" in the left panel). */
+    private void drawHearts(ShapeRenderer sr) {
+        for (int i = 0; i < lives; i++) {
+            float x = 160 + i * 30, y = 428;
+            sr.setColor(HEART_RED);
+            sr.circle(x - 5, y + 3, 6, 14);
+            sr.circle(x + 5, y + 3, 6, 14);
+            sr.triangle(x - 10.8f, y + 1, x + 10.8f, y + 1, x, y - 11);
+            sr.setColor(1, 1, 1, 0.5f);
+            sr.circle(x - 6, y + 5, 1.8f, 8);
+        }
     }
 
     private void drawShadow(ShapeRenderer sr, Shadow s) {
@@ -812,23 +870,21 @@ public class ShadowGarden extends ScalableGameScreen {
         textFont.setColor(INK);
         textFont.draw(GameApp.getSpriteBatch(), "Round " + (round + 1) + " / " + ROUNDS, left, 520);
         textFont.draw(GameApp.getSpriteBatch(), "Score " + score, left, 480);
-        StringBuilder hearts = new StringBuilder("Lives ");
-        for (int i = 0; i < lives; i++) hearts.append("* ");
-        textFont.draw(GameApp.getSpriteBatch(), hearts.toString(), left, 440);
+        textFont.draw(GameApp.getSpriteBatch(), "Lives", left, 440);      // the hearts are drawn in drawHearts
         textFont.setColor(DIM);
         textFont.draw(GameApp.getSpriteBatch(), "Pollen " + pollenLeft, left, 400);
         if (scared > 0 && state == PLAY) {
-            textFont.setColor(MOON);
-            textFont.draw(GameApp.getSpriteBatch(), "Moon " + (int) Math.ceil(scared) + "s", left, 360);
+            textFont.setColor(STAR);
+            textFont.draw(GameApp.getSpriteBatch(), "Star " + (int) Math.ceil(scared) + "s", left, 360);
         }
 
         smallFont.setColor(DIM);
-        String[] help = {"Arrows / WASD", "  fly", "Moon flower", "  scare the shadows", "Esc", "  back to Bluma"};
+        String[] help = {"Arrows / WASD", "  fly", "Star", "  scare the shadows", "Burger", "  +1 life", "Esc", "  back to Bluma"};
         for (int i = 0; i < help.length; i++) {
             smallFont.draw(GameApp.getSpriteBatch(), help[i], right, 640 - i * 28);
         }
         smallFont.setColor(INK);
-        smallFont.draw(GameApp.getSpriteBatch(), "Shadows: " + SHADOWS[round], right, 440);
+        smallFont.draw(GameApp.getSpriteBatch(), "Shadows: " + SHADOWS[round], right, 400);
     }
 
     private void drawOverlay() {
@@ -845,9 +901,9 @@ public class ShadowGarden extends ScalableGameScreen {
             drawCentered(titleFont, "Shadow Garden", cx, 520);
             textFont.setColor(INK);
             drawCentered(textFont, "Collect all the pollen in the maze.", cx, 430);
-            drawCentered(textFont, "Shadows hunt you. A moon flower scares them:", cx, 390);
+            drawCentered(textFont, "Shadows hunt you. A star scares them:", cx, 390);
             drawCentered(textFont, "then you can chase them away.", cx, 355);
-            drawCentered(textFont, "3 rounds, 3 lives in every round. Each round is harder.", cx, 305);
+            drawCentered(textFont, "3 rounds, 3 lives in every round. A burger gives +1 life.", cx, 305);
             textFont.setColor(PINK);
             drawCentered(textFont, "Press [Y] to start", cx, 230);
         } else if (state == WIN) {
