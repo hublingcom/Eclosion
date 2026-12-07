@@ -16,6 +16,8 @@ import nl.saxion.game.eclosion.explore.AgehaWalker;
 import nl.saxion.game.eclosion.explore.CollisionMap;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.FootShadow;
+import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.gameapp.GameApp;
 import nl.saxion.gameapp.screens.ScalableGameScreen;
@@ -1560,6 +1562,8 @@ public class KitchenScreen extends ScalableGameScreen {
 
             cookingFeedback =
                     "Correct! You remembered the recipe!";
+            TimeOfDay.minigamePlayed();   // won: back in the hall the night comes, like the other minigames
+            Items.give(Items.SILVER_SPOON);   // memory item: shown back in the main hall
 
         } else {
 

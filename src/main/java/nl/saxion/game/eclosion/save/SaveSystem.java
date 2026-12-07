@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Rectangle;
 import nl.saxion.game.Main;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.gameapp.GameApp;
 
@@ -139,6 +140,7 @@ public final class SaveSystem {
         data.put("night", TimeOfDay.isNight());
         data.put("flowerNight", TimeOfDay.isFlowerNight());
         data.put("playSeconds", playSeconds);
+        data.putList("items", Items.ownedIds());       // the memory items found so far
         data.put("savedAt", System.currentTimeMillis());
         try {
             for (Map.Entry<String, ExploreScreen> entry : places.entrySet()) {
@@ -258,6 +260,7 @@ public final class SaveSystem {
         }
         playSeconds = data.getFloat("playSeconds", 0);
         TimeOfDay.restore(data.getInt("day", 1), data.getBoolean("night", false), data.getBoolean("flowerNight", false));
+        Items.restore(data.getList("items"));
         for (Map.Entry<String, ExploreScreen> entry : places.entrySet()) {
             entry.getValue().loadFrom(data.section(entry.getKey()));
         }

@@ -7,7 +7,9 @@ import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.Interactable;
 import nl.saxion.game.eclosion.explore.Npc;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.ui.DialogueLine;
+import nl.saxion.game.eclosion.ui.ItemPopup;
 
 /**
  * The main hall: four exits, the staircase top right, the window top left.
@@ -155,8 +157,40 @@ public class MainHallScreen extends ExploreScreen {
             // the sun goes down in the puppet theatre, then the hall at night and the autosave
             // (after every minigame, the "Autosave" page of the journal)
             // 1 s of black after the minigame, then the curtain, then the hall at night
-            playCurtain(DayNightCurtain.Kind.EVENING, true, this::autosave, 1f);
+            // after that, the memory item from the minigame (if it was won the first time)
+            playCurtain(DayNightCurtain.Kind.EVENING, true, () -> {
+                autosave();
+                showFoundItem();
+            }, 1f);
+        } else {
+            showFoundItem();
         }
+    }
+
+    // ---------- the memory item won in a minigame (Dawon) ----------
+    private final ItemPopup itemPopup = new ItemPopup();
+
+    /** A minigame was won for the first time: "You found something" with the item's picture. */
+    private void showFoundItem() {
+        Items.Item found = Items.takeJustFound();
+        if (found != null) {
+            itemPopup.open(found);
+        }
+    }
+
+    @Override
+    protected boolean overlayOpen() {
+        return itemPopup.isOpen();
+    }
+
+    @Override
+    protected void updateOverlay(float delta) {
+        itemPopup.update(delta);
+    }
+
+    @Override
+    protected void renderOverlay() {
+        itemPopup.render(getWorldWidth(), getWorldHeight());
     }
 
     @Override

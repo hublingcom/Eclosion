@@ -9,6 +9,7 @@ import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.audio.SongNotes;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.ClickEffect;
@@ -346,6 +347,7 @@ public class Floor1FlowerScreen extends ScalableGameScreen {
     void winNight() {
         // TODO: save catFoodFound (true ending) and the wooden key somewhere global before switching
         TimeOfDay.flowerGamePlayed();              // the night comes when Ageha is back in the hall (+ the dream)
+        Items.give(Items.HAIR_TIE);                // memory item: shown back in the main hall
         leaving = true;
         fader.fadeOut();
     }

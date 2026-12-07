@@ -7,6 +7,7 @@ import nl.saxion.game.eclosion.explore.AgehaWalker;
 import nl.saxion.game.eclosion.explore.CollisionMap;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.PixelFont;
@@ -279,6 +280,7 @@ public class FindOddColor extends ScalableGameScreen {
                 isCompleted = true;
                 state = 2;
                 TimeOfDay.minigamePlayed();           // won: back in the hall the night comes (also when he leaves with Esc)
+                Items.give(Items.BOOKMARK);           // memory item: shown back in the main hall
             } else {
                 newRound();
             }

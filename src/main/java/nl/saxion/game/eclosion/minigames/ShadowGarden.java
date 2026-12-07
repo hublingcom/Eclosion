@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import nl.saxion.game.eclosion.explore.AgehaWalker;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.PixelFont;
@@ -299,6 +300,7 @@ public class ShadowGarden extends ScalableGameScreen {
                     round = ROUNDS - 1;
                     setState(WIN);
                     TimeOfDay.minigamePlayed();          // won: back in the hall the night comes
+                    Items.give(Items.MOON_FLOWER);       // memory item: shown back in the main hall
                 } else {
                     buildMaze();
                     placeActors();

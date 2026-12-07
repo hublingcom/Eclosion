@@ -41,11 +41,20 @@ public final class Items {
         }
     }
 
+    // one item for winning each minigame (given with Items.give(...) where the minigame is won)
     public static final Item HAIR_TIE = new Item("hair_tie", "Hair tie", "Floor 1 - Loneliness",
-            "Caught in the petals of the Queen of the Night.");
+            "Caught in the petals of the Queen of the Night.");                          // minigame 1 (Dawon)
+    public static final Item BOOKMARK = new Item("bookmark", "Ribbon bookmark", "The library",
+            "A faded ribbon, tucked between two pages of the same colour.");             // minigame 2 (Giang)
+    public static final Item SHEET_MUSIC = new Item("sheet_music", "Torn sheet music", "The piano",
+            "Half a lullaby. The ghost hummed the other half.");                         // minigame 3 (Giang)
+    public static final Item SILVER_SPOON = new Item("silver_spoon", "Silver spoon", "The kitchen",
+            "A small spoon with a moth on the handle. It still smells of soup.");       // minigame 4 (Chidera)
+    public static final Item MOON_FLOWER = new Item("moon_flower", "Pressed moon flower", "The shadow garden",
+            "It glows a little in the dark, as if it remembers the moon.");             // minigame 5 (Dawon)
 
-    /** All items in floor order (add the next floors' items here). */
-    public static final Item[] ALL = {HAIR_TIE};
+    /** All items in the order of the minigames (add new items here). */
+    public static final Item[] ALL = {HAIR_TIE, BOOKMARK, SHEET_MUSIC, SILVER_SPOON, MOON_FLOWER};
 
     /** Places in the collection: one per floor. */
     public static final int SLOTS = 5;
@@ -56,8 +65,37 @@ public final class Items {
     private Items() {
     }
 
+    /** The item that was just found and not shown yet (the main hall shows it in an ItemPopup). */
+    private static Item justFound = null;
+
+    /** Gives the item. The first time, it is also shown in the main hall ("You found something"). */
     public static void give(Item item) {
-        owned.add(item.id);
+        if (owned.add(item.id)) {
+            justFound = item;
+        }
+    }
+
+    /** The item to show now (once), or null. */
+    public static Item takeJustFound() {
+        Item item = justFound;
+        justFound = null;
+        return item;
+    }
+
+    /** The ids of all found items (for the save). */
+    public static java.util.List<String> ownedIds() {
+        return new java.util.ArrayList<>(owned);
+    }
+
+    /** Loading a save: exactly these items are found. */
+    public static void restore(java.util.List<String> ids) {
+        owned.clear();
+        justFound = null;
+        for (Item item : ALL) {
+            if (ids.contains(item.id)) {
+                owned.add(item.id);
+            }
+        }
     }
 
     public static boolean has(Item item) {
@@ -71,6 +109,7 @@ public final class Items {
     /** New game: nothing found yet. */
     public static void reset() {
         owned.clear();
+        justFound = null;
     }
 
     /** The item in this collection place, or null if there is none (yet). */
