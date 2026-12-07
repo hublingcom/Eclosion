@@ -181,12 +181,14 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final Color CHEESE = new Color(0xf5c842ff);
     private static final Color LETTUCE = new Color(0x6fae4aff);
     private static final Color DARKEN = new Color(0, 0, 0, 0.6f);
-    private static final Color[] SHADOW_COLORS = {
-            new Color(0xe0475bff),   // red: chases Ageha directly
-            new Color(0xf28bc0ff),   // pink: goes to where Ageha is going
-            new Color(0x9b7be8ff),   // violet: comes from the other side
-            new Color(0xe8a33dff)    // amber: chases from far away, runs off when close
-    };
+    private static final Color FATHER = new Color(0x5a4e66ff);
+    private static final Color MOTHER = new Color(0x6e3a66ff);
+    private static final Color HAIR = new Color(0x2a1a2cff);
+    private static final Color FATHER_GLOW = new Color(0xc0283cff);
+    private static final Color MOTHER_GLOW = new Color(0xd04a8aff);
+    private static final Color TIE_RED = new Color(0xc0283cff);
+    private static final Color COLLAR = new Color(0xd8d0dcff);
+    private static final Color EYE_GLOW = new Color(0xff4a5aff);
     private static final int[][] CORNERS = {{17, -1}, {1, -1}, {18, 21}, {0, 21}};
 
     public ShadowGarden() {
@@ -365,7 +367,7 @@ public class ShadowGarden extends ScalableGameScreen {
                     round = ROUNDS - 1;
                     setState(WIN);
                     TimeOfDay.minigamePlayed();          // won: back in the hall the night comes
-                    Items.give(Items.MOON_FLOWER);       // memory item: shown back in the main hall
+                    Items.give(Items.RED_SHOES);         // memory item: shown back in the main hall
                 } else {
                     lives = START_LIVES;             // every round starts with 3 lives again
                     scoreAtRoundStart = score;
@@ -773,26 +775,25 @@ public class ShadowGarden extends ScalableGameScreen {
         sr.circle(cx - 1.5f * s, cy + 1.5f * s, 1.8f * s, 8);
     }
 
-    /** Extra life: a little burger that bobs up and down. */
+    /** Extra life: a little burger that bobs up and down (drawn from the top down, so each layer covers the one above). */
     private void drawBurger(ShapeRenderer sr, float cx, float cy) {
         cy += (float) Math.sin(time * 4) * 2;
         sr.setColor(0, 0, 0, 0.3f);
-        sr.ellipse(cx - 10, cy - 14, 20, 5);
-        sr.setColor(BUN);                                // bottom bun
-        sr.rect(cx - 10, cy - 10, 20, 5);
-        sr.setColor(PATTY);
-        sr.rect(cx - 11, cy - 5, 22, 5);
-        sr.setColor(CHEESE);
-        sr.triangle(cx - 11, cy, cx + 11, cy, cx + 4, cy - 4);
+        sr.ellipse(cx - 10, cy - 15, 20, 5);
+        sr.setColor(BUN);
+        sr.circle(cx, cy + 2, 10, 20);                   // top bun
+        sr.setColor(MOON);                               // sesame seeds
+        sr.rect(cx - 5, cy + 7, 2, 1.5f);
+        sr.rect(cx + 1, cy + 9, 2, 1.5f);
+        sr.rect(cx + 4, cy + 5, 2, 1.5f);
         sr.setColor(LETTUCE);
-        for (int i = 0; i < 5; i++) sr.circle(cx - 9 + i * 4.5f, cy + 1, 2.4f, 8);
-        sr.setColor(BUN);                                // top bun
-        sr.circle(cx, cy + 3, 11, 20);
-        sr.rect(cx - 11, cy + 1, 22, 3);
-        sr.setColor(MOON);
-        sr.rect(cx - 5, cy + 8, 2, 1.5f);
-        sr.rect(cx + 1, cy + 10, 2, 1.5f);
-        sr.rect(cx + 5, cy + 7, 2, 1.5f);
+        for (int i = 0; i < 5; i++) sr.circle(cx - 9 + i * 4.5f, cy - 1, 2.4f, 8);
+        sr.setColor(PATTY);
+        sr.rect(cx - 11, cy - 7, 22, 5);
+        sr.setColor(CHEESE);
+        sr.triangle(cx - 10, cy - 2, cx + 10, cy - 2, cx + 3, cy - 6);
+        sr.setColor(BUN);
+        sr.rect(cx - 10, cy - 12, 20, 5);                // bottom bun
     }
 
     /** A red heart for each life (next to "Lives" in the left panel). */
@@ -808,37 +809,82 @@ public class ShadowGarden extends ScalableGameScreen {
         }
     }
 
+    /**
+     * The shadows look like the grown-ups of Ageha's house: the father (broad shoulders, long coat,
+     * red tie) and the mother (long hair, dress, red lips). Dark figures with a red glow and glowing eyes.
+     */
     private void drawShadow(ShapeRenderer sr, Shadow s) {
         float cx = wx(s.x), cy = wy(s.y);
         if (s.mode == Shadow.HOME) cy += (float) Math.sin(time * 5 + s.type) * 3;
-
-        if (s.mode != Shadow.EYES) {
-            boolean blink = s.scared && scared < 1.5f && ((int) (time * 6)) % 2 == 0;
-            Color body = s.scared ? (blink ? INK : SCARED) : SHADOW_COLORS[s.type];
-            sr.setColor(0, 0, 0, 0.35f);
-            sr.ellipse(cx - 11, cy - 17, 22, 6);
-            sr.setColor(body);
-            sr.circle(cx, cy + 2, 12, 20);
-            sr.rect(cx - 12, cy - 9, 24, 11);
-            for (int i = 0; i < 4; i++) {                    // wavy bottom
-                float wave = (float) Math.sin(time * 10 + i * 1.7f) * 2;
-                sr.circle(cx - 9 + i * 6, cy - 9 + wave, 3.2f, 8);
-            }
-        }
-        if (s.scared && s.mode != Shadow.EYES) {             // scared face: small eyes, wobbly mouth
-            sr.setColor(MOON);
-            sr.rect(cx - 6, cy + 3, 3, 3);
-            sr.rect(cx + 3, cy + 3, 3, 3);
-            for (int i = 0; i < 5; i++) sr.rect(cx - 7 + i * 3, cy - 4 + (i % 2 == 0 ? 0 : 2), 2, 2);
+        boolean father = s.type % 2 == 0;
+        int dir = s.dir == NONE ? L : s.dir;
+        float ex = DX[dir] * 1.5f, ey = -DY[dir] * 1.5f;          // the eyes look where it goes
+        if (s.mode == Shadow.EYES) {                                // chased away: only the eyes fly home
+            drawShadowEyes(sr, cx, cy + 12, ex, ey, father, false);
             return;
         }
-        int dir = s.dir == NONE ? L : s.dir;
-        for (int side = -1; side <= 1; side += 2) {
-            sr.setColor(MOON);
-            sr.ellipse(cx + side * 5 - 4, cy - 1, 8, 10);
-            sr.setColor(HEDGE_SHADOW);
-            sr.circle(cx + side * 5 + DX[dir] * 2, cy + 4 - DY[dir] * 2, 2.2f, 8);
+        boolean blink = s.scared && scared < 1.5f && ((int) (time * 6)) % 2 == 0;
+        Color body = s.scared ? (blink ? INK : SCARED) : (father ? FATHER : MOTHER);
+        Color glow = father ? FATHER_GLOW : MOTHER_GLOW;
+        float wave = time * 8;
+
+        sr.setColor(0, 0, 0, 0.35f);
+        sr.ellipse(cx - 11, cy - 18, 22, 6);                       // shadow on the floor
+        if (!s.scared) {
+            sr.setColor(glow.r, glow.g, glow.b, 0.22f);
+            sr.circle(cx, cy + 2, 19, 24);                          // red glow around the figure
         }
+        if (father) {
+            sr.setColor(body);
+            sr.rect(cx - 9, cy - 10, 18, 16);                       // long coat
+            sr.rect(cx - 13, cy + 2, 26, 6);                        // broad shoulders
+            for (int i = 0; i < 4; i++) {                           // the coat fades into smoke
+                sr.circle(cx - 7.5f + i * 5, cy - 10 + (float) Math.sin(wave + i * 1.7f) * 2, 3, 8);
+            }
+            sr.circle(cx, cy + 13, 6.5f, 16);                       // head
+            sr.rect(cx - 6.5f, cy + 13, 13, 5);                     // short flat hair
+            if (!s.scared) {
+                sr.setColor(COLLAR);
+                sr.triangle(cx - 4.5f, cy + 8, cx, cy + 8, cx - 1, cy + 4.5f);
+                sr.triangle(cx, cy + 8, cx + 4.5f, cy + 8, cx + 1, cy + 4.5f);
+                sr.setColor(TIE_RED);
+                sr.triangle(cx - 2.2f, cy + 7, cx + 2.2f, cy + 7, cx, cy - 5);
+            }
+        } else {
+            sr.setColor(s.scared ? body : HAIR);
+            sr.ellipse(cx - 9.5f, cy - 5, 19, 25);                  // long hair behind her
+            sr.setColor(body);
+            sr.triangle(cx - 13, cy - 10, cx + 13, cy - 10, cx, cy + 9);   // dress
+            sr.rect(cx - 5, cy, 10, 7);                             // body
+            for (int i = 0; i < 5; i++) {                           // the hem fades into smoke
+                sr.circle(cx - 10 + i * 5, cy - 10 + (float) Math.sin(wave + i * 1.7f) * 2, 2.8f, 8);
+            }
+            sr.circle(cx, cy + 12.5f, 6, 16);                       // head
+            sr.setColor(s.scared ? body : HAIR);
+            sr.rect(cx - 6.5f, cy + 14, 13, 4.5f);                  // fringe
+            if (!s.scared) {
+                sr.setColor(TIE_RED);
+                sr.rect(cx - 2 + ex * 0.5f, cy + 8.3f, 4, 1.6f);    // red lips
+            }
+        }
+        drawShadowEyes(sr, cx, cy + 12.5f, ex, ey, father, s.scared);
+    }
+
+    private void drawShadowEyes(ShapeRenderer sr, float cx, float cy, float ex, float ey, boolean father, boolean afraid) {
+        if (afraid) {                                               // scared: small white eyes, wobbly mouth
+            sr.setColor(MOON);
+            sr.rect(cx - 4, cy, 2, 2);
+            sr.rect(cx + 2, cy, 2, 2);
+            for (int i = 0; i < 4; i++) sr.rect(cx - 4 + i * 2.2f, cy - 4 + (i % 2) * 1.2f, 1.6f, 1.2f);
+            return;
+        }
+        sr.setColor(EYE_GLOW.r, EYE_GLOW.g, EYE_GLOW.b, 0.35f);
+        sr.circle(cx - 2.6f + ex, cy + ey, 3.2f, 10);
+        sr.circle(cx + 2.6f + ex, cy + ey, 3.2f, 10);
+        sr.setColor(EYE_GLOW);
+        float h = father ? 2f : 1.3f;                               // her eyes are thin and narrow
+        sr.rect(cx - 4.2f + ex, cy - h / 2 + ey, 3.2f, h);
+        sr.rect(cx + 1 + ex, cy - h / 2 + ey, 3.2f, h);
     }
 
     private void drawAgeha() {
@@ -908,7 +954,9 @@ public class ShadowGarden extends ScalableGameScreen {
             drawCentered(textFont, "Press [Y] to start", cx, 230);
         } else if (state == WIN) {
             titleFont.setColor(PINK);
-            drawCentered(titleFont, "You Win", cx, 440);
+            drawCentered(titleFont, "You Win", cx, 460);
+            textFont.setColor(PINK);
+            drawCentered(textFont, "In the middle of the garden: a pair of little red shoes.", cx, 405);
             textFont.setColor(INK);
             drawCentered(textFont, "Score " + score, cx, 370);
             drawCentered(textFont, "Press [Enter] to go back", cx, 300);

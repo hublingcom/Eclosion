@@ -50,11 +50,11 @@ public final class Items {
             "Half a lullaby. The ghost hummed the other half.");                         // minigame 3 (Giang)
     public static final Item SILVER_SPOON = new Item("silver_spoon", "Silver spoon", "The kitchen",
             "A small spoon with a moth on the handle. It still smells of soup.");       // minigame 4 (Chidera)
-    public static final Item MOON_FLOWER = new Item("moon_flower", "Pressed moon flower", "The shadow garden",
-            "It glows a little in the dark, as if it remembers the moon.");             // minigame 5 (Dawon)
+    public static final Item RED_SHOES = new Item("red_shoes", "Little red shoes", "The shadow garden",
+            "The ghost girl's shoes. One day she will walk in them again.");             // minigame 5 (Dawon)
 
     /** All items in the order of the minigames (add new items here). */
-    public static final Item[] ALL = {HAIR_TIE, BOOKMARK, SHEET_MUSIC, SILVER_SPOON, MOON_FLOWER};
+    public static final Item[] ALL = {HAIR_TIE, BOOKMARK, SHEET_MUSIC, SILVER_SPOON, RED_SHOES};
 
     /** Places in the collection: one per floor. */
     public static final int SLOTS = 5;
