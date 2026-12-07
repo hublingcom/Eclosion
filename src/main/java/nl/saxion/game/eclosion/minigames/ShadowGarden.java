@@ -23,7 +23,7 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
  * The big moon flowers scare the shadows for a few seconds: then Ageha can chase them away.
  *
  * 3 rounds, each one harder: a bigger maze, more and faster shadows, shorter moon flower time.
- * 3 lives for the whole game. Clear all 3 rounds to win.
+ * 3 lives in every round; game over = try that round again. Clear all 3 rounds to win.
  *
  * Controls: arrow keys / WASD. A key pressed early is remembered: he turns at the next corner.
  * Esc = back to Bluma (it stays day). Enter after winning = back, the night comes.
@@ -142,6 +142,7 @@ public class ShadowGarden extends ScalableGameScreen {
     private int round = 0;               // 0, 1, 2
     private int lives = START_LIVES;
     private int score = 0;
+    private int scoreAtRoundStart = 0;   // a retried round starts with this score again
     private float scared = 0;            // > 0 = shadows are scared
     private int eatenInARow = 0;
     private float modeTime = 0;
@@ -239,8 +240,7 @@ public class ShadowGarden extends ScalableGameScreen {
             newGame();
             startRound();
         } else if (state == LOSE && GameApp.isKeyJustPressed(Input.Keys.Y)) {
-            newGame();
-            startRound();
+            retryRound();
         } else if (state == WIN && GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
             backToHall();
         }
@@ -305,7 +305,17 @@ public class ShadowGarden extends ScalableGameScreen {
         popups.clear();
     }
 
+    /** Game over: try the same round again (the rounds already won stay won). */
+    private void retryRound() {
+        lives = START_LIVES;
+        score = scoreAtRoundStart;
+        buildMaze();
+        placeActors();
+        startRound();
+    }
+
     private void startRound() {
+        scoreAtRoundStart = score;
         setState(READY);
     }
 
@@ -349,6 +359,8 @@ public class ShadowGarden extends ScalableGameScreen {
                     TimeOfDay.minigamePlayed();          // won: back in the hall the night comes
                     Items.give(Items.MOON_FLOWER);       // memory item: shown back in the main hall
                 } else {
+                    lives = START_LIVES;             // every round starts with 3 lives again
+                    scoreAtRoundStart = score;
                     buildMaze();
                     placeActors();
                     setState(READY);
@@ -835,7 +847,7 @@ public class ShadowGarden extends ScalableGameScreen {
             drawCentered(textFont, "Collect all the pollen in the maze.", cx, 430);
             drawCentered(textFont, "Shadows hunt you. A moon flower scares them:", cx, 390);
             drawCentered(textFont, "then you can chase them away.", cx, 355);
-            drawCentered(textFont, "3 rounds, 3 lives. Each round is harder.", cx, 305);
+            drawCentered(textFont, "3 rounds, 3 lives in every round. Each round is harder.", cx, 305);
             textFont.setColor(PINK);
             drawCentered(textFont, "Press [Y] to start", cx, 230);
         } else if (state == WIN) {
@@ -849,7 +861,7 @@ public class ShadowGarden extends ScalableGameScreen {
             drawCentered(titleFont, "Game Over", cx, 440);
             textFont.setColor(INK);
             drawCentered(textFont, "Round " + (round + 1) + "  -  Score " + score, cx, 370);
-            drawCentered(textFont, "Press [Y] to try again   [Esc] back", cx, 300);
+            drawCentered(textFont, "Press [Y] to try this round again   [Esc] back", cx, 300);
         }
         GameApp.endSpriteRendering();
     }
