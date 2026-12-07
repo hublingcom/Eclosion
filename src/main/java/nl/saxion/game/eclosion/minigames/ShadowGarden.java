@@ -7,6 +7,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import nl.saxion.game.eclosion.audio.Bgm;
+import nl.saxion.game.eclosion.audio.Sfx;
 import nl.saxion.game.eclosion.explore.AgehaWalker;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
@@ -125,6 +127,15 @@ public class ShadowGarden extends ScalableGameScreen {
 
     private static final float AGEHA_SPEED = 6.5f;            // tiles per second
     private static final int START_LIVES = 3;
+
+    // ---------- music and sounds (made for this minigame by Dawon, see audio/CREDITS_Dawon.txt) ----------
+    private static final String THEME = "audio/music_minigame5_shadow_garden.ogg";
+    private static final String SND_POLLEN = "sfx_sg_pollen", SND_STAR = "sfx_sg_star", SND_BURGER = "sfx_sg_burger",
+            SND_CHASE = "sfx_sg_chase", SND_CAUGHT = "sfx_sg_caught", SND_CLEAR = "sfx_sg_clear",
+            SND_WIN = "sfx_sg_win", SND_LOSE = "sfx_sg_lose", SND_READY = "sfx_sg_ready";
+    private static final String[] SOUNDS = {SND_POLLEN, SND_STAR, SND_BURGER, SND_CHASE, SND_CAUGHT, SND_CLEAR,
+            SND_WIN, SND_LOSE, SND_READY};
+    private boolean highPollen = false;                  // the pollen blip goes up and down: tik-tok
     private static final int MAX_LIVES = 5;                    // burgers can't give more than this
 
     // L, R, U, D (grid rows go DOWN, so up = -1)
@@ -207,6 +218,10 @@ public class ShadowGarden extends ScalableGameScreen {
         state = INTRO;
         stateTime = 0;
         newGame();
+        for (String name : SOUNDS) {
+            GameApp.addSound(name, "audio/" + name + ".wav");
+        }
+        Bgm.play(THEME, 0.5f);
     }
 
     @Override
@@ -216,6 +231,9 @@ public class ShadowGarden extends ScalableGameScreen {
         if (textFont != null) textFont.dispose();
         if (smallFont != null) smallFont.dispose();
         titleFont = textFont = smallFont = null;
+        for (String name : SOUNDS) {
+            GameApp.disposeSound(name);
+        }
     }
 
     private void backToHall() {
@@ -228,6 +246,7 @@ public class ShadowGarden extends ScalableGameScreen {
         super.render(delta);
         delta = Math.min(delta, 1 / 30f);            // no huge jumps after a lag
         SaveSystem.countPlayTime(delta);
+        Bgm.update(delta);
         Gdx.gl.glClearColor(0, 0, 0, 1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
@@ -332,6 +351,26 @@ public class ShadowGarden extends ScalableGameScreen {
     private void setState(int s) {
         state = s;
         stateTime = 0;
+        if (s == READY) {
+            Bgm.play(THEME, 0.5f);                       // (keeps going if it is already playing)
+            sound(SND_READY, 0.5f, 1f);
+        } else if (s == DYING) {
+            sound(SND_CAUGHT, 0.7f, 1f);
+        } else if (s == ROUND_CLEAR) {
+            sound(SND_CLEAR, 0.6f, 1f);
+        } else if (s == WIN) {
+            Bgm.fadeOutAndStop();
+            sound(SND_WIN, 0.7f, 1f);
+        } else if (s == LOSE) {
+            Bgm.fadeOutAndStop();
+            sound(SND_LOSE, 0.7f, 1f);
+        }
+    }
+
+    /** Plays one of this minigame's sounds (follows the game's sound volume). */
+    private void sound(String name, float volume, float pitch) {
+        if (Sfx.volume <= 0) return;
+        GameApp.getSound(name).play(volume * Sfx.volume, pitch, 0f);
     }
 
     // =====================================================================================
@@ -441,6 +480,7 @@ public class ShadowGarden extends ScalableGameScreen {
                 if (s.scared) {
                     s.scared = false;
                     s.mode = Shadow.EYES;                // only its eyes fly back home
+                    sound(SND_CHASE, 0.6f, 1f);
                     eatenInARow++;
                     int points = 200 * (1 << (eatenInARow - 1));
                     score += points;
@@ -460,17 +500,21 @@ public class ShadowGarden extends ScalableGameScreen {
         char c = grid[y][x];
         if (c == '.') {
             grid[y][x] = ' ';
+            highPollen = !highPollen;
+            sound(SND_POLLEN, 0.22f, highPollen ? 1.12f : 1f);
             score += 10;
             pollenLeft--;
         } else if (c == 'h') {                    // burger: one extra life (not needed to clear the round)
             grid[y][x] = ' ';
             if (lives < MAX_LIVES) lives++;
+            sound(SND_BURGER, 0.6f, 1f);
             popups.add(new float[]{m.x, m.y, -1, 1.2f});
         } else if (c == 'o') {
             grid[y][x] = ' ';
             score += 50;
             pollenLeft--;
             scared = SCARED_TIME[round];
+            sound(SND_STAR, 0.6f, 1f);
             eatenInARow = 0;
             for (Shadow s : shadows) {
                 if (s.active && s.mode == Shadow.OUT) {

@@ -1,2 +1,6 @@
 Sounds made for Eclosion by Dawon:
 sfx_tick.wav, sfx_clock_tick_fast.wav, sfx_clock_ding.wav, sfx_clock_chime.wav (the clock while the night passes, NightClock; the chime = deep grandfather-clock strike at 06:00)
+music_minigame5_shadow_garden.ogg: theme of minigame 5 (Shadow Garden), made for this game: a music box melody in
+  D minor over a heartbeat bass, a ticking clock, a soft pad and a ghostly choir in the second half (37 s loop).
+sfx_sg_pollen, sfx_sg_star, sfx_sg_burger, sfx_sg_chase, sfx_sg_caught, sfx_sg_clear, sfx_sg_win, sfx_sg_lose,
+  sfx_sg_ready (.wav): the sounds of minigame 5, made for this game (synthesised music box tones, noise and sines).
