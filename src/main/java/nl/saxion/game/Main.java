@@ -7,6 +7,7 @@ import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.minigames.Floor1FlowerScreen;
 import nl.saxion.game.eclosion.minigames.FindOddColor;
 import nl.saxion.game.eclosion.minigames.PianoMemory;
+import nl.saxion.game.eclosion.minigames.ShadowGarden;
 import nl.saxion.game.eclosion.minigames.kitchen.KitchenScreen;
 import nl.saxion.game.eclosion.rooms.AgehaRoomScreen;
 import nl.saxion.game.eclosion.rooms.CorridorScreen;
@@ -46,6 +47,7 @@ public class Main {
         GameApp.addScreen("FindOddColor", new FindOddColor());               // minigame 2 (from Giang's branch)
         GameApp.addScreen("PianoMemory", new PianoMemory());                 // minigame 3 (from Giang's branch)
         GameApp.addScreen("KitchenScreen", new KitchenScreen());             // minigame 4: the kitchen (from Chidera's branch)
+        GameApp.addScreen("ShadowGarden", new ShadowGarden());               // minigame 5: the shadow garden maze (Dawon)
     }
 
     /** A place Ageha can walk around in: a screen, and saved with every save (see SaveSystem). */

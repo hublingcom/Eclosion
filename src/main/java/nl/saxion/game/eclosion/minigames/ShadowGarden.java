@@ -1,0 +1,812 @@
+package nl.saxion.game.eclosion.minigames;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import nl.saxion.game.eclosion.explore.AgehaWalker;
+import nl.saxion.game.eclosion.explore.ExploreScreen;
+import nl.saxion.game.eclosion.explore.TimeOfDay;
+import nl.saxion.game.eclosion.rooms.MainHallScreen;
+import nl.saxion.game.eclosion.save.SaveSystem;
+import nl.saxion.game.eclosion.ui.PixelFont;
+import nl.saxion.gameapp.GameApp;
+import nl.saxion.gameapp.screens.ScalableGameScreen;
+
+/**
+ * MINIGAME 5 - "Shadow Garden" (Dawon). A Pac-Man style maze.
+ * Ageha flies through a hedge maze at night and collects all the pollen. Shadows chase him.
+ * The big moon flowers scare the shadows for a few seconds: then Ageha can chase them away.
+ *
+ * 3 rounds, each one harder (more shadows, faster, shorter moon flower time, fewer moon flowers).
+ * 3 lives for the whole game. Clear all 3 rounds to win.
+ *
+ * Controls: arrow keys / WASD. A key pressed early is remembered: he turns at the next corner.
+ * Esc = back to Bluma (it stays day). Enter after winning = back, the night comes.
+ *
+ * Everything is drawn with shapes + the normal Ageha walk sprites, so no new images are needed.
+ */
+public class ShadowGarden extends ScalableGameScreen {
+
+    // ---------- the maze ----------
+    // # = hedge, . = pollen, o = moon flower, - = door of the shadow house, P = Ageha's start, space = empty
+    // Row 9 is open on both sides: going out on the left comes back on the right (tunnel).
+    private static final String[] MAZE = {
+            "###################",
+            "#........#........#",
+            "#o##.###.#.###.##o#",
+            "#.................#",
+            "#.##.#.#####.#.##.#",
+            "#....#...#...#....#",
+            "####.###.#.###.####",
+            "####.#       #.####",
+            "####.# ##-## #.####",
+            "    .  #   #  .    ",
+            "####.# ##### #.####",
+            "####.#       #.####",
+            "####.# ##### #.####",
+            "#........#........#",
+            "#.##.###.#.###.##.#",
+            "#o.#.....P.....#.o#",
+            "##.#.#.#####.#.#.##",
+            "#....#...#...#....#",
+            "#.######.#.######.#",
+            "#.................#",
+            "###################"
+    };
+    private static final int W = 19, H = 21;
+    private static final float T = 32;                        // one tile in world units
+    private static final float OX = (1280 - W * T) / 2f;      // maze in the middle of the screen
+    private static final float OY = (720 - H * T) / 2f;
+    private static final int DOOR_X = 9, DOOR_Y = 8, HOUSE_Y = 9;
+
+    // ---------- the 3 rounds: everything that gets harder ----------
+    private static final int ROUNDS = 3;
+    private static final int[] SHADOWS = {2, 3, 4};                    // how many shadows hunt
+    private static final float[] SHADOW_SPEED = {0.72f, 0.84f, 0.95f}; // compared to Ageha
+    private static final float[] SCARED_TIME = {6f, 4.5f, 3f};         // seconds after a moon flower
+    private static final float[] SCATTER_TIME = {7f, 5f, 3f};          // shadows go to their corner
+    private static final float[] CHASE_TIME = {14f, 20f, 26f};         // shadows hunt Ageha
+    private static final float[] RELEASE_GAP = {5f, 3.5f, 2f};         // seconds between shadows leaving the house
+    private static final boolean[] TOP_FLOWERS = {true, true, false};  // round 3: only the 2 bottom moon flowers
+
+    private static final float AGEHA_SPEED = 6.5f;            // tiles per second
+    private static final int START_LIVES = 3;
+
+    // L, R, U, D (grid rows go DOWN, so up = -1)
+    private static final int[] DX = {-1, 1, 0, 0};
+    private static final int[] DY = {0, 0, -1, 1};
+    private static final int[] OPP = {1, 0, 3, 2};
+    private static final int NONE = -1, L = 0, R = 1, U = 2, D = 3;
+
+    // ---------- states ----------
+    private static final int INTRO = 0, READY = 1, PLAY = 2, DYING = 3, ROUND_CLEAR = 4, WIN = 5, LOSE = 6;
+    private int state = INTRO;
+    private float stateTime = 0;
+
+    // ---------- game ----------
+    private char[][] grid = new char[H][W];
+    private int pollenLeft;
+    private int round = 0;               // 0, 1, 2
+    private int lives = START_LIVES;
+    private int score = 0;
+    private float scared = 0;            // > 0 = shadows are scared
+    private int eatenInARow = 0;
+    private float modeTime = 0;
+    private boolean scatter = true;
+    private float time = 0;
+
+    private final Mover ageha = new Mover();
+    private int wanted = L;              // the direction the player pressed last
+    private float flownDistance = 0;     // for the walk animation
+    private final Shadow[] shadows = new Shadow[4];
+
+    private final AgehaWalker sprite = new AgehaWalker(46);
+    private BitmapFont titleFont, textFont, smallFont;
+    private final GlyphLayout layout = new GlyphLayout();
+    private final java.util.ArrayList<float[]> popups = new java.util.ArrayList<>();   // {x, y, points, lifetime}
+
+    // ---------- colours ----------
+    private static final Color BG = new Color(0x0e0c1dff);
+    private static final Color HEDGE = new Color(0x2b2140ff);
+    private static final Color HEDGE_EDGE = new Color(0x7d62b0ff);
+    private static final Color HEDGE_SHADOW = new Color(0x120e22ff);
+    private static final Color LEAF = new Color(0x4a6a4a66);
+    private static final Color PINK = new Color(0xf2a3c4ff);
+    private static final Color POLLEN = new Color(0xf6c6daff);
+    private static final Color MOON = new Color(0xfbe9f2ff);
+    private static final Color AMBER = new Color(0xe8a33dff);
+    private static final Color INK = new Color(0xefe8f4ff);
+    private static final Color DIM = new Color(0xa99cbcff);
+    private static final Color SCARED = new Color(0x4a6fc4ff);
+    private static final Color DARKEN = new Color(0, 0, 0, 0.6f);
+    private static final Color[] SHADOW_COLORS = {
+            new Color(0xe0475bff),   // red: chases Ageha directly
+            new Color(0xf28bc0ff),   // pink: goes to where Ageha is going
+            new Color(0x9b7be8ff),   // violet: comes from the other side
+            new Color(0xe8a33dff)    // amber: chases from far away, runs off when close
+    };
+    private static final int[][] CORNERS = {{17, -1}, {1, -1}, {18, 21}, {0, 21}};
+
+    public ShadowGarden() {
+        super(1280, 720);
+    }
+
+    // =====================================================================================
+    // screen
+    // =====================================================================================
+    @Override
+    public void show() {
+        sprite.loadSprites();
+        titleFont = PixelFont.make(40);
+        textFont = PixelFont.make(22);
+        smallFont = PixelFont.make(18);
+        state = INTRO;
+        stateTime = 0;
+        newGame();
+    }
+
+    @Override
+    public void hide() {
+        sprite.disposeSprites();
+        if (titleFont != null) titleFont.dispose();
+        if (textFont != null) textFont.dispose();
+        if (smallFont != null) smallFont.dispose();
+        titleFont = textFont = smallFont = null;
+    }
+
+    private void backToHall() {
+        ExploreScreen.comeBackFrom(MainHallScreen.FROM_MINIGAME);
+        GameApp.switchScreen("MainHallScreen");
+    }
+
+    @Override
+    public void render(float delta) {
+        super.render(delta);
+        delta = Math.min(delta, 1 / 30f);            // no huge jumps after a lag
+        SaveSystem.countPlayTime(delta);
+        Gdx.gl.glClearColor(0, 0, 0, 1);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+
+        if (GameApp.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            backToHall();
+            return;
+        }
+        readKeys();
+        update(delta);
+        draw();
+    }
+
+    private void readKeys() {
+        if (GameApp.isKeyJustPressed(Input.Keys.LEFT) || GameApp.isKeyJustPressed(Input.Keys.A)) wanted = L;
+        if (GameApp.isKeyJustPressed(Input.Keys.RIGHT) || GameApp.isKeyJustPressed(Input.Keys.D)) wanted = R;
+        if (GameApp.isKeyJustPressed(Input.Keys.UP) || GameApp.isKeyJustPressed(Input.Keys.W)) wanted = U;
+        if (GameApp.isKeyJustPressed(Input.Keys.DOWN) || GameApp.isKeyJustPressed(Input.Keys.S)) wanted = D;
+
+        if (state == INTRO && GameApp.isKeyJustPressed(Input.Keys.Y)) {
+            newGame();
+            startRound();
+        } else if (state == LOSE && GameApp.isKeyJustPressed(Input.Keys.Y)) {
+            newGame();
+            startRound();
+        } else if (state == WIN && GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
+            backToHall();
+        }
+    }
+
+    // =====================================================================================
+    // setting up
+    // =====================================================================================
+    private void newGame() {
+        round = 0;
+        lives = START_LIVES;
+        score = 0;
+        buildMaze();
+        placeActors();
+    }
+
+    private void buildMaze() {
+        pollenLeft = 0;
+        for (int y = 0; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                char c = MAZE[y].charAt(x);
+                if (c == 'o' && y < H / 2 && !TOP_FLOWERS[round]) c = '.';   // round 3: top moon flowers become pollen
+                if (c == 'P') {
+                    ageha.startX = x + 0.5f;
+                    ageha.startY = y + 0.5f;
+                    c = ' ';
+                }
+                grid[y][x] = c;
+                if (c == '.' || c == 'o') pollenLeft++;
+            }
+        }
+    }
+
+    /** Ageha and the shadows back to their start (after a new round or after losing a life). */
+    private void placeActors() {
+        ageha.x = ageha.startX;
+        ageha.y = ageha.startY;
+        ageha.dir = L;
+        wanted = L;
+        flownDistance = 0;
+        sprite.stop();
+        for (int i = 0; i < 4; i++) {
+            Shadow s = new Shadow();
+            s.type = i;
+            s.active = i < SHADOWS[round];
+            if (i == 0) {                       // the red one starts outside, above the house
+                s.x = 9.5f;
+                s.y = 7.5f;
+                s.dir = L;
+                s.mode = Shadow.OUT;
+            } else {                            // the others wait in the house
+                s.x = 7.5f + i;
+                s.y = HOUSE_Y + 0.5f;
+                s.dir = U;
+                s.mode = Shadow.HOME;
+                s.waitTime = RELEASE_GAP[round] * i;
+            }
+            shadows[i] = s;
+        }
+        scared = 0;
+        modeTime = 0;
+        scatter = true;
+        popups.clear();
+    }
+
+    private void startRound() {
+        setState(READY);
+    }
+
+    private void setState(int s) {
+        state = s;
+        stateTime = 0;
+    }
+
+    // =====================================================================================
+    // update
+    // =====================================================================================
+    private void update(float delta) {
+        time += delta;
+        stateTime += delta;
+        for (int i = popups.size() - 1; i >= 0; i--) {
+            popups.get(i)[3] -= delta;
+            if (popups.get(i)[3] <= 0) popups.remove(i);
+        }
+
+        if (state == READY) {
+            if (stateTime > 1.8f) setState(PLAY);
+            return;
+        }
+        if (state == DYING) {
+            if (stateTime > 1.4f) {
+                if (lives <= 0) {
+                    setState(LOSE);
+                } else {
+                    placeActors();
+                    setState(READY);
+                }
+            }
+            return;
+        }
+        if (state == ROUND_CLEAR) {
+            if (stateTime > 2f) {
+                round++;
+                if (round >= ROUNDS) {
+                    round = ROUNDS - 1;
+                    setState(WIN);
+                    TimeOfDay.minigamePlayed();          // won: back in the hall the night comes
+                } else {
+                    buildMaze();
+                    placeActors();
+                    setState(READY);
+                }
+            }
+            return;
+        }
+        if (state != PLAY) return;
+
+        // scatter / chase switching (paused while the shadows are scared)
+        if (scared > 0) {
+            scared -= delta;
+            if (scared <= 0) {
+                for (Shadow s : shadows) s.scared = false;
+            }
+        } else {
+            modeTime += delta;
+            if (modeTime > (scatter ? SCATTER_TIME[round] : CHASE_TIME[round])) {
+                modeTime = 0;
+                scatter = !scatter;
+                for (Shadow s : shadows) {
+                    if (s.active && s.mode == Shadow.OUT && s.dir != NONE) s.dir = OPP[s.dir];   // they turn around when the mode changes
+                }
+            }
+        }
+
+        moveAgeha(delta);
+        if (state != PLAY) return;                       // the last pollen was eaten
+        moveShadows(delta);
+        checkHits();
+    }
+
+    private void moveAgeha(float delta) {
+        if (ageha.dir == NONE && canGo(ageha, wanted, false)) ageha.dir = wanted;
+        if (ageha.dir != NONE && wanted == OPP[ageha.dir]) ageha.dir = wanted;   // turning around works at once
+        float before = ageha.x + ageha.y;
+        step(ageha, AGEHA_SPEED * delta, true, false);
+        flownDistance += Math.abs(ageha.x + ageha.y - before) * T;
+    }
+
+    private void moveShadows(float delta) {
+        float base = AGEHA_SPEED * SHADOW_SPEED[round];
+        for (Shadow s : shadows) {
+            if (!s.active) continue;
+            if (s.mode == Shadow.HOME) {
+                s.waitTime -= delta;
+                if (s.waitTime <= 0) {
+                    s.mode = Shadow.LEAVING;
+                    s.x = DOOR_X + 0.5f;
+                    s.y = HOUSE_Y + 0.5f;
+                    s.dir = U;
+                }
+                continue;
+            }
+            float speed = base;
+            if (s.mode == Shadow.EYES) speed = AGEHA_SPEED * 2f;
+            else if (s.scared) speed = base * 0.55f;
+            else if (tileY(s) == HOUSE_Y && (s.x < 4 || s.x > 15)) speed = base * 0.5f;   // slow in the tunnel
+            step(s, speed * delta, false, s.mode != Shadow.OUT);
+        }
+    }
+
+    private void checkHits() {
+        for (Shadow s : shadows) {
+            if (!s.active || s.mode != Shadow.OUT) continue;
+            float dx = s.x - ageha.x, dy = s.y - ageha.y;
+            if (dx * dx + dy * dy < 0.7f * 0.7f) {
+                if (s.scared) {
+                    s.scared = false;
+                    s.mode = Shadow.EYES;                // only its eyes fly back home
+                    eatenInARow++;
+                    int points = 200 * (1 << (eatenInARow - 1));
+                    score += points;
+                    popups.add(new float[]{s.x, s.y, points, 1f});
+                } else {
+                    lives--;
+                    setState(DYING);
+                    return;
+                }
+            }
+        }
+    }
+
+    private void eat(Mover m) {
+        int x = tileX(m), y = tileY(m);
+        if (x < 0 || x >= W || y < 0 || y >= H) return;
+        char c = grid[y][x];
+        if (c == '.') {
+            grid[y][x] = ' ';
+            score += 10;
+            pollenLeft--;
+        } else if (c == 'o') {
+            grid[y][x] = ' ';
+            score += 50;
+            pollenLeft--;
+            scared = SCARED_TIME[round];
+            eatenInARow = 0;
+            for (Shadow s : shadows) {
+                if (s.active && s.mode == Shadow.OUT) {
+                    s.scared = true;
+                    if (s.dir != NONE) s.dir = OPP[s.dir];
+                }
+            }
+        }
+        if (pollenLeft <= 0) setState(ROUND_CLEAR);
+    }
+
+    // =====================================================================================
+    // moving on the grid
+    // =====================================================================================
+    private static class Mover {
+        float x, y;            // in tiles; the middle of a tile is at .5
+        int dir = NONE;
+        float startX, startY;
+    }
+
+    private static class Shadow extends Mover {
+        static final int HOME = 0, LEAVING = 1, OUT = 2, EYES = 3;
+        int type;
+        int mode;
+        boolean active;
+        boolean scared;
+        float waitTime;
+    }
+
+    private static float middle(float v) {
+        return (float) Math.floor(v) + 0.5f;
+    }
+
+    private static int tileX(Mover m) {
+        return (int) Math.floor(m.x);
+    }
+
+    private static int tileY(Mover m) {
+        return (int) Math.floor(m.y);
+    }
+
+    /** Is this tile a wall? Outside the maze is a wall, except in the tunnel row. ghost = may pass the door. */
+    private boolean wall(int x, int y, boolean ghost) {
+        if (y < 0 || y >= H) return true;
+        if (x < 0 || x >= W) return y != HOUSE_Y;
+        char c = grid[y][x];
+        return c == '#' || (c == '-' && !ghost);
+    }
+
+    private char tileAt(int x, int y) {
+        if (y < 0 || y >= H || x < 0 || x >= W) return ' ';
+        return grid[y][x];
+    }
+
+    private boolean canGo(Mover m, int dir, boolean ghost) {
+        if (dir == NONE) return false;
+        return !wall(tileX(m) + DX[dir], tileY(m) + DY[dir], ghost);
+    }
+
+    private void wrap(Mover m) {
+        if (m.x < -0.5f) m.x += W;
+        else if (m.x >= W + 0.5f) m.x -= W;
+    }
+
+    /**
+     * Moves along the grid. Every time it passes the middle of a tile it may turn (decide).
+     * dist is in tiles.
+     */
+    private void step(Mover m, float dist, boolean isAgeha, boolean ghostPass) {
+        int guard = 0;
+        while (dist > 0.00001f && guard++ < 10) {
+            float mx = middle(m.x), my = middle(m.y);
+            boolean atMiddle = Math.abs(m.x - mx) < 0.001f && Math.abs(m.y - my) < 0.001f;
+            if (atMiddle || m.dir == NONE) {
+                m.x = mx;
+                m.y = my;
+                decide(m, isAgeha);
+                if (m.dir == NONE) return;
+                if (!canGo(m, m.dir, ghostPass)) {
+                    if (isAgeha) m.dir = NONE;       // Ageha stops at a wall
+                    return;
+                }
+                float move = Math.min(dist, 1f);
+                m.x += DX[m.dir] * move;
+                m.y += DY[m.dir] * move;
+                dist -= move;
+                wrap(m);
+                if (move < 1f) return;
+                continue;
+            }
+            int dx = DX[m.dir], dy = DY[m.dir];
+            float toMiddle = dx != 0 ? (dx > 0 ? mx - m.x : m.x - mx) : (dy > 0 ? my - m.y : m.y - my);
+            if (toMiddle <= 0) toMiddle += 1;
+            if (dist < toMiddle) {
+                m.x += dx * dist;
+                m.y += dy * dist;
+                wrap(m);
+                return;
+            }
+            m.x += dx * toMiddle;
+            m.y += dy * toMiddle;
+            dist -= toMiddle;
+            m.x = middle(m.x);
+            m.y = middle(m.y);
+            wrap(m);
+        }
+    }
+
+    private void decide(Mover m, boolean isAgeha) {
+        if (isAgeha) {
+            if (canGo(m, wanted, false)) m.dir = wanted;
+            if (m.dir != NONE && !canGo(m, m.dir, false)) m.dir = NONE;
+            eat(m);
+        } else {
+            decideShadow((Shadow) m);
+        }
+    }
+
+    private void decideShadow(Shadow s) {
+        int tx = tileX(s), ty = tileY(s);
+        if (s.mode == Shadow.EYES) {
+            if (tx == DOOR_X && (ty == DOOR_Y - 1 || ty == DOOR_Y)) {
+                s.dir = D;                          // into the house
+                return;
+            }
+            if (tx == DOOR_X && ty == HOUSE_Y) {     // home again: come out as a normal shadow
+                s.mode = Shadow.LEAVING;
+                s.dir = U;
+                return;
+            }
+        }
+        if (s.mode == Shadow.LEAVING) {
+            if (ty <= DOOR_Y - 1) {
+                s.mode = Shadow.OUT;
+                s.dir = L;
+            } else {
+                s.dir = U;
+            }
+            return;
+        }
+
+        boolean pass = s.mode == Shadow.EYES;
+        int[] options = new int[4];
+        int n = 0;
+        for (int d : new int[]{U, L, D, R}) {          // this order breaks ties like the original game
+            if (s.dir != NONE && d == OPP[s.dir]) continue;
+            if (wall(tx + DX[d], ty + DY[d], pass)) continue;
+            if (!pass && tileAt(tx + DX[d], ty + DY[d]) == '-') continue;
+            options[n++] = d;
+        }
+        if (n == 0) {                                // dead end: turn around
+            s.dir = s.dir == NONE ? U : OPP[s.dir];
+            return;
+        }
+        if (s.scared && s.mode == Shadow.OUT) {      // scared: wander randomly
+            s.dir = options[GameApp.randomInt(0, n)];
+            return;
+        }
+        int[] goal = target(s);
+        int best = options[0];
+        float bestDist = Float.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            int d = options[i];
+            float gx = tx + DX[d] - goal[0], gy = ty + DY[d] - goal[1];
+            float dist = gx * gx + gy * gy;
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = d;
+            }
+        }
+        s.dir = best;
+    }
+
+    /** Where each shadow wants to go. */
+    private int[] target(Shadow s) {
+        if (s.mode == Shadow.EYES) return new int[]{DOOR_X, DOOR_Y};
+        if (scatter) return CORNERS[s.type];
+        int px = tileX(ageha), py = tileY(ageha);
+        int ad = ageha.dir == NONE ? wanted : ageha.dir;
+        int fx = DX[ad], fy = DY[ad];
+        switch (s.type) {
+            case 0:
+                return new int[]{px, py};                               // straight at Ageha
+            case 1:
+                return new int[]{px + fx * 4, py + fy * 4};             // 4 tiles in front of him
+            case 2: {
+                int bx = tileX(shadows[0]), by = tileY(shadows[0]);     // mirrored around the red one
+                return new int[]{2 * (px + fx * 2) - bx, 2 * (py + fy * 2) - by};
+            }
+            default: {
+                float dx = tileX(s) - px, dy = tileY(s) - py;
+                return dx * dx + dy * dy > 64 ? new int[]{px, py} : CORNERS[s.type];   // shy when close
+            }
+        }
+    }
+
+    // =====================================================================================
+    // drawing
+    // =====================================================================================
+    private float wx(float col) {
+        return OX + col * T;
+    }
+
+    private float wy(float row) {
+        return OY + (H - row) * T;
+    }
+
+    private void draw() {
+        GameApp.enableTransparency();
+        GameApp.startShapeRenderingFilled();
+        ShapeRenderer sr = GameApp.getShapeRenderer();
+        sr.setColor(BG);
+        sr.rect(0, 0, getWorldWidth(), getWorldHeight());
+        drawMaze(sr);
+        for (Shadow s : shadows) {
+            if (s != null && s.active) drawShadow(sr, s);
+        }
+        GameApp.endShapeRendering();
+
+        GameApp.startSpriteRendering();
+        drawAgeha();
+        GameApp.endSpriteRendering();
+
+        GameApp.startSpriteRendering();
+        drawSidePanels();
+        for (float[] p : popups) {
+            smallFont.setColor(PINK.r, PINK.g, PINK.b, Math.min(1, p[3] * 2));
+            drawCentered(smallFont, String.valueOf((int) p[2]), wx(p[0]), wy(p[1]) + 10 + (1 - p[3]) * 18);
+        }
+        if (state == READY) {
+            textFont.setColor(PINK);
+            drawCentered(textFont, "ROUND " + (round + 1), wx(9.5f), wy(11.3f));
+        } else if (state == ROUND_CLEAR) {
+            textFont.setColor(PINK);
+            drawCentered(textFont, round + 1 >= ROUNDS ? "ALL CLEAR!" : "ROUND CLEAR", wx(9.5f), wy(11.3f));
+        }
+        GameApp.endSpriteRendering();
+
+        if (state == INTRO || state == WIN || state == LOSE) drawOverlay();
+        GameApp.disableTransparency();
+    }
+
+    private void drawMaze(ShapeRenderer sr) {
+        for (int y = 0; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                char c = grid[y][x];
+                float px = wx(x), py = wy(y + 1);           // bottom-left corner of the tile
+                if (c == '#') {
+                    sr.setColor(HEDGE);
+                    sr.rect(px, py, T, T);
+                    sr.setColor(HEDGE_EDGE);
+                    if (!isHedge(x, y - 1)) sr.rect(px, py + T - 3, T, 3);   // open above
+                    if (!isHedge(x - 1, y)) sr.rect(px, py, 2, T);
+                    if (!isHedge(x + 1, y)) sr.rect(px + T - 2, py, 2, T);
+                    if (!isHedge(x, y + 1)) {
+                        sr.setColor(HEDGE_SHADOW);
+                        sr.rect(px, py, T, 4);
+                    }
+                    if ((x * 7 + y * 3) % 5 == 0) {
+                        sr.setColor(LEAF);
+                        sr.circle(px + 16, py + 16, 4, 10);
+                    }
+                } else if (c == '-') {
+                    sr.setColor(PINK);
+                    sr.rect(px, py + T / 2 - 3, T, 6);
+                } else if (c == '.') {
+                    sr.setColor(POLLEN);
+                    sr.circle(px + T / 2, py + T / 2, 3.5f, 10);
+                } else if (c == 'o') {
+                    drawMoonFlower(sr, px + T / 2, py + T / 2);
+                }
+            }
+        }
+    }
+
+    private boolean isHedge(int x, int y) {
+        if (y < 0 || y >= H || x < 0 || x >= W) return true;
+        return grid[y][x] == '#';
+    }
+
+    private void drawMoonFlower(ShapeRenderer sr, float cx, float cy) {
+        float s = 1 + (float) Math.sin(time * 5) * 0.15f;
+        sr.setColor(MOON.r, MOON.g, MOON.b, 0.18f);
+        sr.circle(cx, cy, 15 * s, 20);
+        sr.setColor(MOON);
+        for (int i = 0; i < 5; i++) {
+            double a = Math.PI * 2 * i / 5 + time * 0.8;
+            sr.circle(cx + (float) Math.cos(a) * 6 * s, cy + (float) Math.sin(a) * 6 * s, 5 * s, 12);
+        }
+        sr.setColor(AMBER);
+        sr.circle(cx, cy, 3.5f * s, 10);
+    }
+
+    private void drawShadow(ShapeRenderer sr, Shadow s) {
+        float cx = wx(s.x), cy = wy(s.y);
+        if (s.mode == Shadow.HOME) cy += (float) Math.sin(time * 5 + s.type) * 3;
+
+        if (s.mode != Shadow.EYES) {
+            boolean blink = s.scared && scared < 1.5f && ((int) (time * 6)) % 2 == 0;
+            Color body = s.scared ? (blink ? INK : SCARED) : SHADOW_COLORS[s.type];
+            sr.setColor(0, 0, 0, 0.35f);
+            sr.ellipse(cx - 11, cy - 17, 22, 6);
+            sr.setColor(body);
+            sr.circle(cx, cy + 2, 12, 20);
+            sr.rect(cx - 12, cy - 9, 24, 11);
+            for (int i = 0; i < 4; i++) {                    // wavy bottom
+                float wave = (float) Math.sin(time * 10 + i * 1.7f) * 2;
+                sr.circle(cx - 9 + i * 6, cy - 9 + wave, 3.2f, 8);
+            }
+        }
+        if (s.scared && s.mode != Shadow.EYES) {             // scared face: small eyes, wobbly mouth
+            sr.setColor(MOON);
+            sr.rect(cx - 6, cy + 3, 3, 3);
+            sr.rect(cx + 3, cy + 3, 3, 3);
+            for (int i = 0; i < 5; i++) sr.rect(cx - 7 + i * 3, cy - 4 + (i % 2 == 0 ? 0 : 2), 2, 2);
+            return;
+        }
+        int dir = s.dir == NONE ? L : s.dir;
+        for (int side = -1; side <= 1; side += 2) {
+            sr.setColor(MOON);
+            sr.ellipse(cx + side * 5 - 4, cy - 1, 8, 10);
+            sr.setColor(HEDGE_SHADOW);
+            sr.circle(cx + side * 5 + DX[dir] * 2, cy + 4 - DY[dir] * 2, 2.2f, 8);
+        }
+    }
+
+    private void drawAgeha() {
+        if (state == INTRO) return;
+        String facing = "left";
+        int d = ageha.dir == NONE ? wanted : ageha.dir;
+        if (d == R) facing = "right";
+        else if (d == U) facing = "up";
+        else if (d == D) facing = "down";
+        sprite.placeFeetAt(wx(ageha.x), wy(ageha.y) - 14, facing);
+        if (ageha.dir != NONE && state == PLAY) sprite.showWalking(flownDistance);
+        else sprite.stop();
+        if (state == DYING) {                                 // fades away
+            float a = Math.max(0, 1 - stateTime / 1.2f);
+            sprite.tint.set(1, 1, 1, a);
+        } else {
+            sprite.tint.set(Color.WHITE);
+        }
+        sprite.draw(null);
+        sprite.tint.set(Color.WHITE);
+    }
+
+    private void drawSidePanels() {
+        float left = 60, right = OX + W * T + 40;
+        titleFont.setColor(PINK);
+        titleFont.draw(GameApp.getSpriteBatch(), "Shadow", left, 640);
+        titleFont.draw(GameApp.getSpriteBatch(), "Garden", left, 595);
+
+        textFont.setColor(INK);
+        textFont.draw(GameApp.getSpriteBatch(), "Round " + (round + 1) + " / " + ROUNDS, left, 520);
+        textFont.draw(GameApp.getSpriteBatch(), "Score " + score, left, 480);
+        StringBuilder hearts = new StringBuilder("Lives ");
+        for (int i = 0; i < lives; i++) hearts.append("* ");
+        textFont.draw(GameApp.getSpriteBatch(), hearts.toString(), left, 440);
+        textFont.setColor(DIM);
+        textFont.draw(GameApp.getSpriteBatch(), "Pollen " + pollenLeft, left, 400);
+        if (scared > 0 && state == PLAY) {
+            textFont.setColor(MOON);
+            textFont.draw(GameApp.getSpriteBatch(), "Moon " + (int) Math.ceil(scared) + "s", left, 360);
+        }
+
+        smallFont.setColor(DIM);
+        String[] help = {"Arrows / WASD", "  fly", "Moon flower", "  scare the shadows", "Esc", "  back to Bluma"};
+        for (int i = 0; i < help.length; i++) {
+            smallFont.draw(GameApp.getSpriteBatch(), help[i], right, 640 - i * 28);
+        }
+        smallFont.setColor(INK);
+        smallFont.draw(GameApp.getSpriteBatch(), "Shadows: " + SHADOWS[round], right, 440);
+    }
+
+    private void drawOverlay() {
+        GameApp.enableTransparency();                 // SpriteBatch.end() turns blending off again
+        GameApp.startShapeRenderingFilled();
+        GameApp.getShapeRenderer().setColor(DARKEN);
+        GameApp.getShapeRenderer().rect(0, 0, getWorldWidth(), getWorldHeight());
+        GameApp.endShapeRendering();
+
+        GameApp.startSpriteRendering();
+        float cx = getWorldWidth() / 2;
+        if (state == INTRO) {
+            titleFont.setColor(PINK);
+            drawCentered(titleFont, "Shadow Garden", cx, 520);
+            textFont.setColor(INK);
+            drawCentered(textFont, "Collect all the pollen in the maze.", cx, 430);
+            drawCentered(textFont, "Shadows hunt you. A moon flower scares them:", cx, 390);
+            drawCentered(textFont, "then you can chase them away.", cx, 355);
+            drawCentered(textFont, "3 rounds, 3 lives. Each round is harder.", cx, 305);
+            textFont.setColor(PINK);
+            drawCentered(textFont, "Press [Y] to start", cx, 230);
+        } else if (state == WIN) {
+            titleFont.setColor(PINK);
+            drawCentered(titleFont, "You Win", cx, 440);
+            textFont.setColor(INK);
+            drawCentered(textFont, "Score " + score, cx, 370);
+            drawCentered(textFont, "Press [Enter] to go back", cx, 300);
+        } else {
+            titleFont.setColor(PINK);
+            drawCentered(titleFont, "Game Over", cx, 440);
+            textFont.setColor(INK);
+            drawCentered(textFont, "Round " + (round + 1) + "  -  Score " + score, cx, 370);
+            drawCentered(textFont, "Press [Y] to try again   [Esc] back", cx, 300);
+        }
+        GameApp.endSpriteRendering();
+    }
+
+    private void drawCentered(BitmapFont font, String text, float cx, float y) {
+        layout.setText(font, text);
+        font.draw(GameApp.getSpriteBatch(), text, cx - layout.width / 2, y);
+    }
+}
