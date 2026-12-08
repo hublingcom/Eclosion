@@ -3,6 +3,7 @@ package nl.saxion.game.eclosion.rooms;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 import nl.saxion.game.eclosion.audio.Bgm;
+import nl.saxion.game.eclosion.explore.DayNightCurtain;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.Interactable;
 import nl.saxion.game.eclosion.explore.Npc;
@@ -153,29 +154,28 @@ public class MainHallScreen extends ExploreScreen {
             blockNpc(niri);
         }
         niriItem.enabled = !TimeOfDay.isNight();
-        // After a won minigame: the memory item (if it is new), then the hall slowly gets dark: it is night
-        // and the game saves by itself. The day only changes (the MORNING curtain) after Ageha has slept in his bed.
+        // After a won minigame: the memory item (if it is new), then Kaan's evening curtain (the sun goes down in the
+        // puppet theatre): it is night, and the game saves by itself. The day only changes (the MORNING curtain)
+        // after Ageha has slept in his bed.
         showFoundItem();
         if (evening) {
             if (itemPopup.isOpen()) {
-                nightAfterItem = true;            // it gets dark when the item popup is closed
+                nightAfterItem = true;            // the evening comes when the item popup is closed
             } else {
                 startNightfall();
             }
         }
     }
 
-    // ---------- nightfall after a minigame (Dawon) ----------
-    private static final float NIGHTFALL_OUT = 1.5f, NIGHTFALL_HOLD = 0.6f, NIGHTFALL_IN = 1.5f;   // seconds
+    // ---------- the evening after a minigame ----------
     private boolean nightAfterItem = false;
-    private float nightfall = -1;                 // < 0 = not getting dark now
 
+    /** Black at once, then the evening curtain; in the black it becomes night. Afterwards the autosave. */
     private void startNightfall() {
-        nightfall = 0;
-        Bgm.fadeOut();                            // the day music fades away with the light
+        becomeNight();                            // hidden: the curtain starts with plain black
+        playCurtain(DayNightCurtain.Kind.EVENING, true, this::autosave, 0.6f);
     }
 
-    /** In the middle of the nightfall, when the screen is black: now it is night. */
     private void becomeNight() {
         TimeOfDay.startNight();
         hideNpc(niri);                            // at night Niri is gone
@@ -197,49 +197,21 @@ public class MainHallScreen extends ExploreScreen {
 
     @Override
     protected boolean overlayOpen() {
-        return itemPopup.isOpen() || nightfall >= 0;
+        return itemPopup.isOpen();
     }
 
     @Override
     protected void updateOverlay(float delta) {
-        if (itemPopup.isOpen()) {
-            itemPopup.update(delta);
-            if (!itemPopup.isOpen() && nightAfterItem) {
-                nightAfterItem = false;
-                startNightfall();
-            }
-            return;
-        }
-        if (nightfall >= 0) {
-            float before = nightfall;
-            nightfall += delta;
-            if (before < NIGHTFALL_OUT && nightfall >= NIGHTFALL_OUT) {
-                becomeNight();
-            }
-            if (nightfall >= NIGHTFALL_OUT + NIGHTFALL_HOLD + NIGHTFALL_IN) {
-                nightfall = -1;
-                autosave();                       // the "Autosave" page of the journal, like after every minigame
-            }
+        itemPopup.update(delta);
+        if (!itemPopup.isOpen() && nightAfterItem) {
+            nightAfterItem = false;
+            startNightfall();
         }
     }
 
     @Override
     protected void renderOverlay() {
         itemPopup.render(getWorldWidth(), getWorldHeight());
-        if (nightfall >= 0) {
-            float a;
-            if (nightfall < NIGHTFALL_OUT) {
-                a = nightfall / NIGHTFALL_OUT;
-            } else if (nightfall < NIGHTFALL_OUT + NIGHTFALL_HOLD) {
-                a = 1;
-            } else {
-                a = 1 - (nightfall - NIGHTFALL_OUT - NIGHTFALL_HOLD) / NIGHTFALL_IN;
-            }
-            GameApp.enableTransparency();
-            GameApp.startShapeRenderingFilled();
-            GameApp.drawRect(0, 0, getWorldWidth(), getWorldHeight(), new Color(0, 0, 0, Math.max(0, Math.min(1, a))));
-            GameApp.endShapeRendering();
-        }
     }
 
     @Override

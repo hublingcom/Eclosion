@@ -1,19 +1,23 @@
 package nl.saxion.game.eclosion.explore;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.audio.Sfx;
+import nl.saxion.game.eclosion.ui.DialogueBox;
 import nl.saxion.gameapp.GameApp;
 
 /**
  * The little puppet theatre between day and night: red curtains open, the sun (or the moon) on a stick
  * goes down, the sky changes colour and the moon (or the sun) comes up. It covers the whole screen.
  *
- * EVENING is not used after the minigames any more (the main hall just gets dark, Dawon); MORNING when Ageha has slept (after the
+ * EVENING plays after every minigame (back in the main hall), MORNING when Ageha has slept (after the
  * sleeping cutscene / the dream). The videos are frames in textures/curtains/evening and .../morning
  * (15 s, 18 frames a second, 960 x 540), read one by one while it plays, so they don't fill the memory.
  *
@@ -104,6 +108,12 @@ public class DayNightCurtain {
     private Music curtainSound;
     private boolean callPlayed, curtainPlayed;
 
+    // ---------- skipping (Dawon): hold Tab to jump to the end of the curtain, like in the bed cutscene ----------
+    private static final int SKIP_KEY = Input.Keys.TAB;
+    private static final float SKIP_HOLD = 0.7f;           // seconds to hold it (a short press does nothing)
+    private float skipHeld = 0;
+    private final GlyphLayout skipLayout = new GlyphLayout();
+
     /** Starts the curtain. reveal = afterwards the place fades in; whenDone runs at the very end (may be null). */
     public void start(Kind kind, boolean reveal, Runnable whenDone) {
         start(kind, reveal, whenDone, 0);
@@ -123,6 +133,7 @@ public class DayNightCurtain {
         frameShown = -1;
         callPlayed = false;
         curtainPlayed = false;
+        skipHeld = 0;
         playing = true;
         if (frame == null) {
             frame = new Texture(FRAME_W, FRAME_H, Pixmap.Format.RGB888);
@@ -148,6 +159,18 @@ public class DayNightCurtain {
         }
         timer += delta;
         sinceStart += delta;
+        // hold Tab: straight to the end (the picture and the sounds fade to black, then it goes on as normal)
+        boolean canSkip = phase == Phase.BLACK_FIRST || phase == Phase.FADE_IN || phase == Phase.PLAY;
+        if (canSkip && Gdx.input.isKeyPressed(SKIP_KEY)) {
+            skipHeld += delta;
+            if (skipHeld >= SKIP_HOLD) {
+                skipHeld = 0;
+                next(Phase.TO_BLACK);
+                return;
+            }
+        } else {
+            skipHeld = 0;
+        }
         switch (phase) {
             case BLACK_FIRST -> {
                 Bgm.setQuiet(0);                                    // all quiet in the black
@@ -217,6 +240,32 @@ public class DayNightCurtain {
             GameApp.endShapeRendering();
             GameApp.disableTransparency();
         }
+        if (phase == Phase.FADE_IN || phase == Phase.PLAY) {
+            drawSkipHint(worldW);
+        }
+    }
+
+    /** Bottom right: "Hold TAB to skip", with a small bar that fills while it is held (same as the bed cutscene). */
+    private void drawSkipHint(float worldW) {
+        float k = Math.min(1f, skipHeld / SKIP_HOLD);
+        float x = worldW - 30, y = 32;
+        GameApp.enableTransparency();
+        GameApp.startSpriteRendering();
+        BitmapFont font = GameApp.getFont(DialogueBox.TEXT_FONT);
+        String text = "Hold TAB to skip";
+        skipLayout.setText(font, text);
+        font.setColor(0.85f, 0.83f, 0.8f, 0.55f + 0.45f * k);
+        font.draw(GameApp.getSpriteBatch(), skipLayout, Math.round(x - skipLayout.width), Math.round(y + skipLayout.height / 2 + 6));
+        font.setColor(Color.WHITE);
+        GameApp.endSpriteRendering();
+        if (k > 0) {
+            GameApp.enableTransparency();
+            GameApp.startShapeRenderingFilled();
+            GameApp.drawRect(x - skipLayout.width, y - 12, skipLayout.width, 3, new Color(1, 1, 1, 0.2f));
+            GameApp.drawRect(x - skipLayout.width, y - 12, skipLayout.width * k, 3, new Color(0.85f, 0.83f, 0.8f, 0.9f));
+            GameApp.endShapeRendering();
+        }
+        GameApp.disableTransparency();
     }
 
     /** Frees the frame texture and stops the sounds (when the place is left). */
