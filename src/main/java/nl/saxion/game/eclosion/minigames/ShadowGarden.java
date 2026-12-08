@@ -254,6 +254,10 @@ public class ShadowGarden extends ScalableGameScreen {
             backToHall();
             return;
         }
+        if (state == WIN && GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
+            backToHall();      // return at once: the fonts are already disposed after switching screens
+            return;
+        }
         readKeys();
         update(delta);
         draw();
@@ -270,8 +274,6 @@ public class ShadowGarden extends ScalableGameScreen {
             startRound();
         } else if (state == LOSE && GameApp.isKeyJustPressed(Input.Keys.Y)) {
             retryRound();
-        } else if (state == WIN && GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
-            backToHall();
         }
     }
 
