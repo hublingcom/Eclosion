@@ -13,7 +13,7 @@ import nl.saxion.gameapp.GameApp;
  * The little puppet theatre between day and night: red curtains open, the sun (or the moon) on a stick
  * goes down, the sky changes colour and the moon (or the sun) comes up. It covers the whole screen.
  *
- * EVENING plays after every minigame (back in the main hall), MORNING when Ageha has slept (after the
+ * EVENING is not used after the minigames any more (the main hall just gets dark, Dawon); MORNING when Ageha has slept (after the
  * sleeping cutscene / the dream). The videos are frames in textures/curtains/evening and .../morning
  * (15 s, 18 frames a second, 960 x 540), read one by one while it plays, so they don't fill the memory.
  *

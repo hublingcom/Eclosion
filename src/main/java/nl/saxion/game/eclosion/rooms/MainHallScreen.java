@@ -2,7 +2,7 @@ package nl.saxion.game.eclosion.rooms;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
-import nl.saxion.game.eclosion.explore.DayNightCurtain;
+import nl.saxion.game.eclosion.audio.Bgm;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.Interactable;
 import nl.saxion.game.eclosion.explore.Npc;
@@ -10,6 +10,7 @@ import nl.saxion.game.eclosion.explore.TimeOfDay;
 import nl.saxion.game.eclosion.items.Items;
 import nl.saxion.game.eclosion.ui.DialogueLine;
 import nl.saxion.game.eclosion.ui.ItemPopup;
+import nl.saxion.gameapp.GameApp;
 
 /**
  * The main hall: four exits, the staircase top right, the window top left.
@@ -137,8 +138,7 @@ public class MainHallScreen extends ExploreScreen {
         boolean evening = false;
         if (FROM_MINIGAME.equals(arrivedFrom())) {
             if (TimeOfDay.takeMinigamePlayed()) {
-                TimeOfDay.startNight();           // a minigame was played: it is night, time to sleep
-                evening = true;                   // ... the evening curtain plays, then the game saves by itself
+                evening = true;                   // a minigame was won: first the item, then it gets dark (night)
             }
             placeFeetAtImage(295, 395, "up");     // back from a minigame: in front of Bluma (and Niri by day)
         } else {
@@ -153,18 +153,35 @@ public class MainHallScreen extends ExploreScreen {
             blockNpc(niri);
         }
         niriItem.enabled = !TimeOfDay.isNight();
+        // After a won minigame: the memory item (if it is new), then the hall slowly gets dark: it is night
+        // and the game saves by itself. The day only changes (the MORNING curtain) after Ageha has slept in his bed.
+        showFoundItem();
         if (evening) {
-            // the sun goes down in the puppet theatre, then the hall at night and the autosave
-            // (after every minigame, the "Autosave" page of the journal)
-            // 1 s of black after the minigame, then the curtain, then the hall at night
-            // after that, the memory item from the minigame (if it was won the first time)
-            playCurtain(DayNightCurtain.Kind.EVENING, true, () -> {
-                autosave();
-                showFoundItem();
-            }, 1f);
-        } else {
-            showFoundItem();
+            if (itemPopup.isOpen()) {
+                nightAfterItem = true;            // it gets dark when the item popup is closed
+            } else {
+                startNightfall();
+            }
         }
+    }
+
+    // ---------- nightfall after a minigame (Dawon) ----------
+    private static final float NIGHTFALL_OUT = 1.5f, NIGHTFALL_HOLD = 0.6f, NIGHTFALL_IN = 1.5f;   // seconds
+    private boolean nightAfterItem = false;
+    private float nightfall = -1;                 // < 0 = not getting dark now
+
+    private void startNightfall() {
+        nightfall = 0;
+        Bgm.fadeOut();                            // the day music fades away with the light
+    }
+
+    /** In the middle of the nightfall, when the screen is black: now it is night. */
+    private void becomeNight() {
+        TimeOfDay.startNight();
+        hideNpc(niri);                            // at night Niri is gone
+        unblockNpc(niri);
+        niriItem.enabled = false;
+        Bgm.play(music(), 0.3f);                  // the night music (same volume as the floor theme)
     }
 
     // ---------- the memory item won in a minigame (Dawon) ----------
@@ -180,17 +197,49 @@ public class MainHallScreen extends ExploreScreen {
 
     @Override
     protected boolean overlayOpen() {
-        return itemPopup.isOpen();
+        return itemPopup.isOpen() || nightfall >= 0;
     }
 
     @Override
     protected void updateOverlay(float delta) {
-        itemPopup.update(delta);
+        if (itemPopup.isOpen()) {
+            itemPopup.update(delta);
+            if (!itemPopup.isOpen() && nightAfterItem) {
+                nightAfterItem = false;
+                startNightfall();
+            }
+            return;
+        }
+        if (nightfall >= 0) {
+            float before = nightfall;
+            nightfall += delta;
+            if (before < NIGHTFALL_OUT && nightfall >= NIGHTFALL_OUT) {
+                becomeNight();
+            }
+            if (nightfall >= NIGHTFALL_OUT + NIGHTFALL_HOLD + NIGHTFALL_IN) {
+                nightfall = -1;
+                autosave();                       // the "Autosave" page of the journal, like after every minigame
+            }
+        }
     }
 
     @Override
     protected void renderOverlay() {
         itemPopup.render(getWorldWidth(), getWorldHeight());
+        if (nightfall >= 0) {
+            float a;
+            if (nightfall < NIGHTFALL_OUT) {
+                a = nightfall / NIGHTFALL_OUT;
+            } else if (nightfall < NIGHTFALL_OUT + NIGHTFALL_HOLD) {
+                a = 1;
+            } else {
+                a = 1 - (nightfall - NIGHTFALL_OUT - NIGHTFALL_HOLD) / NIGHTFALL_IN;
+            }
+            GameApp.enableTransparency();
+            GameApp.startShapeRenderingFilled();
+            GameApp.drawRect(0, 0, getWorldWidth(), getWorldHeight(), new Color(0, 0, 0, Math.max(0, Math.min(1, a))));
+            GameApp.endShapeRendering();
+        }
     }
 
     @Override
