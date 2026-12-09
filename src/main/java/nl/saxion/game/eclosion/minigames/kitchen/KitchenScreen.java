@@ -1,6 +1,7 @@
 
 package nl.saxion.game.eclosion.minigames.kitchen;
 import java.util.ArrayList;
+import java.util.ArrayList;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -19,6 +20,7 @@ import nl.saxion.game.eclosion.explore.FootShadow;
 import nl.saxion.game.eclosion.rooms.MainHallScreen;
 import nl.saxion.gameapp.GameApp;
 import nl.saxion.gameapp.screens.ScalableGameScreen;
+import java.util.ArrayList;
 
 /**
  * MINIGAME 4 - the kitchen (Chidera): a quiz-based cooking game.
@@ -144,43 +146,68 @@ public class KitchenScreen extends ScalableGameScreen {
     private InputAdapter cookingInputProcessor;
 
     // FRIDGE
-    private final Rectangle cheeseBounds =
-            new Rectangle(65, 316, 40, 40);
+    private static class IngredientIcon {
+        String name;
+        String textureKey;
+        Rectangle bounds;
 
-    private final Rectangle chickenBounds =
-            new Rectangle(145, 316, 40, 40);
+        IngredientIcon(String name, String textureKey, float x, float y) {
+            this.name = name;
+            this.textureKey = textureKey;
+            this.bounds = new Rectangle(x, y, 48, 48);
+        }
+    }
 
-    private final Rectangle vegetablesBounds =
-            new Rectangle(65, 245, 40, 40);
+    private final List<IngredientIcon> pantryIngredients = new ArrayList<>();
 
-    private final Rectangle breadBounds =
-            new Rectangle(145, 245, 40, 40);
+    private void createPantryIngredients() {
+        pantryIngredients.clear();
 
-    private final Rectangle butterBounds =
-            new Rectangle(65, 175, 40, 40);
+        // First row
+        pantryIngredients.add(new IngredientIcon("Asparagus", "asparagus", 95, 245));
+        pantryIngredients.add(new IngredientIcon("Bacon", "bacon", 60, 315));
+        pantryIngredients.add(new IngredientIcon("Basil", "basil", 140, 245));
+        pantryIngredients.add(new IngredientIcon("Biscuits", "biscuits", 180, 590));
+        pantryIngredients.add(new IngredientIcon("Bread", "bread", 125, 590));
+        pantryIngredients.add(new IngredientIcon("Burger Bun", "burger_bun", 70, 590));
 
-    private final Rectangle steakBounds =
-            new Rectangle(145, 175, 40, 40);
+        // Second row
+        pantryIngredients.add(new IngredientIcon("Butter", "butter", 140, 175));
+        pantryIngredients.add(new IngredientIcon("Carrot", "carrot", 185, 245));
+        pantryIngredients.add(new IngredientIcon("Cheese", "cheese", 140, 110));
+        pantryIngredients.add(new IngredientIcon("Chicken", "chicken", 140, 315));
+        pantryIngredients.add(new IngredientIcon("Chicken Wings", "chicken_wings", 95, 315));
+        pantryIngredients.add(new IngredientIcon("Chocolate", "chocolate", 253, 60));
 
-    // LEFT SHELVES
-    private final Rectangle pastaBounds =
-            new Rectangle(45, 590, 40, 40);
+        // Third row
+        pantryIngredients.add(new IngredientIcon("Cream Cheese", "cream_cheese", 95, 110));
+        pantryIngredients.add(new IngredientIcon("Eggs", "eggs", 60, 110));
+        pantryIngredients.add(new IngredientIcon("Flour", "flour", 1115, 590));
+        pantryIngredients.add(new IngredientIcon("Garlic", "garlic", 125, 485));
+        pantryIngredients.add(new IngredientIcon("Ice", "ice", 240, 163));
+        pantryIngredients.add(new IngredientIcon("Lemons", "lemons", 245, 280));
 
-    private final Rectangle garlicBounds =
-            new Rectangle(125, 590, 40, 40);
+        // Fourth row
+        pantryIngredients.add(new IngredientIcon("Lettuce", "lettuce", 60, 245));
+        pantryIngredients.add(new IngredientIcon("Mayonnaise", "mayonnaise", 235, 590));
+        pantryIngredients.add(new IngredientIcon("Minced Beef", "minced_beef", 185, 315));
+        pantryIngredients.add(new IngredientIcon("Onion", "onions", 70, 485));
+        pantryIngredients.add(new IngredientIcon("Paprika", "paprika", 295, 153));
+        pantryIngredients.add(new IngredientIcon("Potatoes", "potatoes", 1060, 590));
 
-    private final Rectangle riceBounds =
-            new Rectangle(205, 590, 40, 40);
+        // Fifth row
+        pantryIngredients.add(new IngredientIcon("Salmon", "salmon", 60, 175));
+        pantryIngredients.add(new IngredientIcon("Shrimp", "shrimp", 95, 175));
+        pantryIngredients.add(new IngredientIcon("Sour Cream", "sour_cream", 185, 175));
+        pantryIngredients.add(new IngredientIcon("Spaghetti", "spaghetti", 1170, 590));
+        pantryIngredients.add(new IngredientIcon("Strawberries", "strawberries", 165, 55));
+        pantryIngredients.add(new IngredientIcon("Sugar", "sugar", 180, 485));
 
-    private final Rectangle tomatoSauceBounds =
-            new Rectangle(45, 485, 40, 40);
-
-    private final Rectangle ketchupBounds =
-            new Rectangle(125, 485, 40, 40);
-
-    private final Rectangle soySauceBounds =
-            new Rectangle(205, 485, 40, 40);
-
+        // Sixth row
+        pantryIngredients.add(new IngredientIcon("Tomatoes", "tomatoes", 60, 55));
+        pantryIngredients.add(new IngredientIcon("Tomato sauce", "tomato_sauce", 235, 485));
+        pantryIngredients.add(new IngredientIcon("Water", "water", 185, 110));
+    }
 
     public KitchenScreen() {
         super(1280, 720);
@@ -207,6 +234,7 @@ public class KitchenScreen extends ScalableGameScreen {
 
     @Override
     public void show() {
+        createPantryIngredients();
         ageha.loadSprites();
         Sfx.load();                                           // his footsteps
         ageha.placeFeetAt(640, 130, "up");                    // at the bottom of the kitchen, facing the counter
@@ -343,80 +371,41 @@ public class KitchenScreen extends ScalableGameScreen {
                     "textures/KitchenGamePlayImages/cutting_board.png"
             );
 
-            GameApp.addTexture(
-                    "pasta",
-                    "textures/KitchenGamePlayImages/ingredients/pasta.png"
-            );
+            // Load all 33 ingredient textures
+            GameApp.addTexture("asparagus", "textures/KitchenGamePlayImages/food_icons/Asparagus.png");
+            GameApp.addTexture("bacon", "textures/KitchenGamePlayImages/food_icons/Bacon.png");
+            GameApp.addTexture("basil", "textures/KitchenGamePlayImages/food_icons/Basil.png");
+            GameApp.addTexture("biscuits", "textures/KitchenGamePlayImages/food_icons/Biscuits.png");
+            GameApp.addTexture("bread", "textures/KitchenGamePlayImages/food_icons/bread.png");
+            GameApp.addTexture("burger_bun", "textures/KitchenGamePlayImages/food_icons/Burger_Bun.png");
+            GameApp.addTexture("butter", "textures/KitchenGamePlayImages/food_icons/butter.png");
+            GameApp.addTexture("carrot", "textures/KitchenGamePlayImages/food_icons/Carrot.png");
+            GameApp.addTexture("cheese", "textures/KitchenGamePlayImages/food_icons/cheese.png");
+            GameApp.addTexture("chicken", "textures/KitchenGamePlayImages/food_icons/chicken.png");
+            GameApp.addTexture("chicken_wings", "textures/KitchenGamePlayImages/food_icons/Chicken_Wings.png");
+            GameApp.addTexture("chocolate", "textures/KitchenGamePlayImages/food_icons/Chocolate.png");
+            GameApp.addTexture("cream_cheese", "textures/KitchenGamePlayImages/food_icons/Cream_Cheese.png");
+            GameApp.addTexture("eggs", "textures/KitchenGamePlayImages/food_icons/Eggs.png");
+            GameApp.addTexture("flour", "textures/KitchenGamePlayImages/food_icons/Flour.png");
+            GameApp.addTexture("garlic", "textures/KitchenGamePlayImages/food_icons/garlic.png");
+            GameApp.addTexture("ice", "textures/KitchenGamePlayImages/food_icons/Ice.png");
+            GameApp.addTexture("lemons", "textures/KitchenGamePlayImages/food_icons/Lemons.png");
+            GameApp.addTexture("lettuce", "textures/KitchenGamePlayImages/food_icons/Lettuce.png");
+            GameApp.addTexture("mayonnaise", "textures/KitchenGamePlayImages/food_icons/Mayonnaise.png");
+            GameApp.addTexture("minced_beef", "textures/KitchenGamePlayImages/food_icons/Minced_Beef.png");
+            GameApp.addTexture("onions", "textures/KitchenGamePlayImages/food_icons/onions.png");
+            GameApp.addTexture("paprika", "textures/KitchenGamePlayImages/food_icons/Paprika.png");
+            GameApp.addTexture("potatoes", "textures/KitchenGamePlayImages/food_icons/Potatoes.png");
+            GameApp.addTexture("salmon", "textures/KitchenGamePlayImages/food_icons/Salmon.png");
+            GameApp.addTexture("shrimp", "textures/KitchenGamePlayImages/food_icons/Shrimp.png");
+            GameApp.addTexture("sour_cream", "textures/KitchenGamePlayImages/food_icons/Sour_Cream.png");
+            GameApp.addTexture("spaghetti", "textures/KitchenGamePlayImages/food_icons/Spaghetti.png");
+            GameApp.addTexture("strawberries", "textures/KitchenGamePlayImages/food_icons/Strawberries.png");
+            GameApp.addTexture("sugar", "textures/KitchenGamePlayImages/food_icons/Sugar.png");
+            GameApp.addTexture("tomatoes", "textures/KitchenGamePlayImages/food_icons/Tomatoes.png");
+            GameApp.addTexture("tomato_sauce", "textures/KitchenGamePlayImages/food_icons/tomato_sauce.png");
+            GameApp.addTexture("water", "textures/KitchenGamePlayImages/food_icons/Water.png");
 
-            GameApp.addTexture(
-                    "tomato_sauce",
-                    "textures/KitchenGamePlayImages/ingredients/tomato_sauce.png"
-            );
-
-            GameApp.addTexture(
-                    "garlic",
-                    "textures/KitchenGamePlayImages/ingredients/garlic.png"
-            );
-
-            GameApp.addTexture(
-                    "cheese",
-                    "textures/KitchenGamePlayImages/ingredients/cheese.png"
-            );
-
-            GameApp.addTexture(
-                    "rice",
-                    "textures/KitchenGamePlayImages/ingredients/rice.png"
-            );
-
-            GameApp.addTexture(
-                    "chicken",
-                    "textures/KitchenGamePlayImages/ingredients/chicken.png"
-            );
-
-            GameApp.addTexture(
-                    "vegetables",
-                    "textures/KitchenGamePlayImages/ingredients/vegetables.png"
-            );
-
-            GameApp.addTexture(
-                    "soy_sauce",
-                    "textures/KitchenGamePlayImages/ingredients/soy_sauce.png"
-            );
-
-            GameApp.addTexture(
-                    "bread",
-                    "textures/KitchenGamePlayImages/ingredients/bread.png"
-            );
-
-            GameApp.addTexture(
-                    "butter",
-                    "textures/KitchenGamePlayImages/ingredients/butter.png"
-            );
-
-            GameApp.addTexture(
-                    "steak",
-                    "textures/KitchenGamePlayImages/ingredients/steak.png"
-            );
-
-            GameApp.addTexture(
-                    "ketchup",
-                    "textures/KitchenGamePlayImages/ingredients/ketchup.png"
-            );
-
-            GameApp.addTexture(
-                    "tomato_pasta",
-                    "textures/KitchenGamePlayImages/tomato_pasta.png"
-            );
-
-            GameApp.addTexture(
-                    "grilled_cheese",
-                    "textures/KitchenGamePlayImages/grilled_cheese.png"
-            );
-
-            GameApp.addTexture(
-                    "rice_bowl",
-                    "textures/KitchenGamePlayImages/rice_bowl.png"
-            );
             GameApp.addSound("sfx_ui_open",   "audio/sfx/ui_open.wav");
             GameApp.addSound("sfx_ui_start",  "audio/sfx/ui_start.wav");
             GameApp.addSound("sfx_correct",   "audio/sfx/ingredient_correct.wav");
@@ -780,7 +769,6 @@ public class KitchenScreen extends ScalableGameScreen {
         Gdx.input.setInputProcessor(inputMultiplexer);
     }
 
-
     @Override
     public void render(float delta) {
 
@@ -1040,77 +1028,41 @@ public class KitchenScreen extends ScalableGameScreen {
 
     private void handleIngredientClick(float x, float y) {
 
-        String selectedIngredient = "";
+        for (IngredientIcon ingredient : pantryIngredients) {
 
-        if (pastaBounds.contains(x, y)) {
-            selectedIngredient = "Pasta";
-        }
-        else if (tomatoSauceBounds.contains(x, y)) {
-            selectedIngredient = "Tomato sauce";
-        }
-        else if (garlicBounds.contains(x, y)) {
-            selectedIngredient = "Garlic";
-        }
-        else if (cheeseBounds.contains(x, y)) {
-            selectedIngredient = "Cheese";
-        }
-        else if (riceBounds.contains(x, y)) {
-            selectedIngredient = "Rice";
-        }
-        else if (chickenBounds.contains(x, y)) {
-            selectedIngredient = "Chicken";
-        }
-        else if (vegetablesBounds.contains(x, y)) {
-            selectedIngredient = "Vegetables";
-        }
-        else if (soySauceBounds.contains(x, y)) {
-            selectedIngredient = "Soy sauce";
-        }
-        else if (breadBounds.contains(x, y)) {
-            selectedIngredient = "Bread";
-        }
-        else if (butterBounds.contains(x, y)) {
-            selectedIngredient = "Butter";
-        }
-        else if (steakBounds.contains(x, y)) {
-            selectedIngredient = "Steak";
-        }
-        else if (ketchupBounds.contains(x, y)) {
-            selectedIngredient = "Ketchup";
-        }
+            if (ingredient.bounds.contains(x, y)) {
 
+                boolean correct =
+                        recipeGame.trySelectIngredient(ingredient.name);
 
-        if (!selectedIngredient.isEmpty()) {
+                if (correct) {
 
-            boolean correct =
-                    recipeGame.trySelectIngredient(selectedIngredient);
+                    GameApp.playSound("sfx_correct");
+                    GameApp.playSound("sfx_collect");
 
-            if (recipeGame.getCollectedCount() ==
-                    recipeGame.getTotalIngredients()) {
+                    animatingIngredient = ingredient.name;
+                    collectionAnimationTime = 0f;
 
-                cookingGame.startCooking(
-                        recipeGame.getCollectedIngredients()
-                );
+                    if (recipeGame.getCollectedCount()
+                            == recipeGame.getTotalIngredients()) {
 
-                mealRevealed = false;
-                cookingFeedback = "";
+                        cookingGame.startCooking(
+                                recipeGame.getCollectedIngredients()
+                        );
 
-                pendingCookingInstructions = true;
-                cookingPhase = false;
-                recipeRiddleActive = false;
-            }
+                        mealRevealed = false;
+                        cookingFeedback = "";
 
-            if (correct) {
+                        pendingCookingInstructions = true;
+                        cookingPhase = false;
+                        recipeRiddleActive = false;
+                    }
 
-                GameApp.playSound("sfx_correct");
-                GameApp.playSound("sfx_collect");
+                } else {
+                    GameApp.playSound("sfx_wrong");
+                }
 
-                animatingIngredient = selectedIngredient;
-                collectionAnimationTime = 0f;
-
-            } else {
-
-                GameApp.playSound("sfx_wrong");
+                return;
             }
         }
     }
@@ -1123,206 +1075,58 @@ public class KitchenScreen extends ScalableGameScreen {
         List<String> collected =
                 recipeGame.getCollectedIngredients();
 
+        // Draw ingredients that have not been collected
+        for (IngredientIcon ingredient : pantryIngredients) {
 
-        // DRAW INGREDIENTS THAT HAVE NOT BEEN COLLECTED
-        if (!collected.contains("Pasta")) {
-            GameApp.drawTexture(
-                    "pasta",
-                    pastaBounds.x,
-                    pastaBounds.y,
-                    40,
-                    40
-            );
+            if (!collected.contains(ingredient.name)) {
+
+                GameApp.drawTexture(
+                        ingredient.textureKey,
+                        ingredient.bounds.x,
+                        ingredient.bounds.y,
+                        ingredient.bounds.width,
+                        ingredient.bounds.height
+                );
+            }
         }
 
-        if (!collected.contains("Tomato sauce")) {
-            GameApp.drawTexture(
-                    "tomato_sauce",
-                    tomatoSauceBounds.x,
-                    tomatoSauceBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Garlic")) {
-            GameApp.drawTexture(
-                    "garlic",
-                    garlicBounds.x,
-                    garlicBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Cheese")) {
-            GameApp.drawTexture(
-                    "cheese",
-                    cheeseBounds.x,
-                    cheeseBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Rice")) {
-            GameApp.drawTexture(
-                    "rice",
-                    riceBounds.x,
-                    riceBounds.y,
-                    60,
-                    55
-            );
-        }
-
-        if (!collected.contains("Chicken")) {
-            GameApp.drawTexture(
-                    "chicken",
-                    chickenBounds.x,
-                    chickenBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Vegetables")) {
-            GameApp.drawTexture(
-                    "vegetables",
-                    vegetablesBounds.x,
-                    vegetablesBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Soy sauce")) {
-            GameApp.drawTexture(
-                    "soy_sauce",
-                    soySauceBounds.x,
-                    soySauceBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Bread")) {
-            GameApp.drawTexture(
-                    "bread",
-                    breadBounds.x,
-                    breadBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Butter")) {
-            GameApp.drawTexture(
-                    "butter",
-                    butterBounds.x,
-                    butterBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Steak")) {
-            GameApp.drawTexture(
-                    "steak",
-                    steakBounds.x,
-                    steakBounds.y,
-                    40,
-                    40
-            );
-        }
-
-        if (!collected.contains("Ketchup")) {
-            GameApp.drawTexture(
-                    "ketchup",
-                    ketchupBounds.x,
-                    ketchupBounds.y,
-                    25,
-                    40
-            );
-        }
-
-
-        // DRAW COLLECTED INGREDIENTS ON THE COUNTER
+        // Draw collected ingredients on the counter
         for (int i = 0; i < collected.size(); i++) {
 
-            String ingredient = collected.get(i);
+            String ingredientName = collected.get(i);
 
-            if (ingredient.equals(animatingIngredient)) {
+            if (ingredientName.equals(animatingIngredient)) {
                 continue;
             }
 
-            float counterX = 520 + (i * 65);
-            float counterY = 230;
+            IngredientIcon ingredient = getIngredientIcon(ingredientName);
 
-            switch (ingredient) {
+            if (ingredient != null) {
 
-                case "Pasta":
-                    GameApp.drawTexture(
-                            "pasta", counterX, counterY, 55, 55
-                    );
-                    break;
+                float counterX = 520 + (i * 65);
+                float counterY = 230;
 
-                case "Tomato sauce":
-                    GameApp.drawTexture(
-                            "tomato_sauce", counterX, counterY, 55, 55
-                    );
-                    break;
+                GameApp.drawTexture(
+                        ingredient.textureKey,
+                        counterX,
+                        counterY,
+                        55,
+                        55
+                );
+            }
+        }
+        GameApp.endSpriteRendering();
+    }
+    private IngredientIcon getIngredientIcon(String name) {
 
-                case "Garlic":
-                    GameApp.drawTexture(
-                            "garlic", counterX, counterY, 55, 55
-                    );
-                    break;
+        for (IngredientIcon ingredient : pantryIngredients) {
 
-                case "Cheese":
-                    GameApp.drawTexture(
-                            "cheese", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Rice":
-                    GameApp.drawTexture(
-                            "rice", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Chicken":
-                    GameApp.drawTexture(
-                            "chicken", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Vegetables":
-                    GameApp.drawTexture(
-                            "vegetables", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Soy sauce":
-                    GameApp.drawTexture(
-                            "soy_sauce", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Bread":
-                    GameApp.drawTexture(
-                            "bread", counterX, counterY, 55, 55
-                    );
-                    break;
-
-                case "Butter":
-                    GameApp.drawTexture(
-                            "butter", counterX, counterY, 55, 55
-                    );
-                    break;
+            if (ingredient.name.equalsIgnoreCase(name)) {
+                return ingredient;
             }
         }
 
-        GameApp.endSpriteRendering();
+        return null;
     }
 
 
@@ -1419,47 +1223,21 @@ public class KitchenScreen extends ScalableGameScreen {
         GameApp.startSpriteRendering();
 
         // DRAW SELECTED INGREDIENT
-        switch (animatingIngredient) {
+        IngredientIcon ingredient = getIngredientIcon(animatingIngredient);
 
-            case "Pasta":
-                GameApp.drawTexture("pasta", x, y, size, size);
-                break;
+        if (ingredient != null) {
 
-            case "Tomato sauce":
-                GameApp.drawTexture("tomato_sauce", x, y, size, size);
-                break;
+            GameApp.startSpriteRendering();
 
-            case "Garlic":
-                GameApp.drawTexture("garlic", x, y, size, size);
-                break;
+            GameApp.drawTexture(
+                    ingredient.textureKey,
+                    x,
+                    y,
+                    size,
+                    size
+            );
 
-            case "Cheese":
-                GameApp.drawTexture("cheese", x, y, size, size);
-                break;
-
-            case "Rice":
-                GameApp.drawTexture("rice", x, y, size, size);
-                break;
-
-            case "Chicken":
-                GameApp.drawTexture("chicken", x, y, size, size);
-                break;
-
-            case "Vegetables":
-                GameApp.drawTexture("vegetables", x, y, size, size);
-                break;
-
-            case "Soy sauce":
-                GameApp.drawTexture("soy_sauce", x, y, size, size);
-                break;
-
-            case "Bread":
-                GameApp.drawTexture("bread", x, y, size, size);
-                break;
-
-            case "Butter":
-                GameApp.drawTexture("butter", x, y, size, size);
-                break;
+            GameApp.endSpriteRendering();
         }
 
         GameApp.endSpriteRendering();
