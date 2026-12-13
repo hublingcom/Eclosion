@@ -348,7 +348,51 @@ public class CookingBoardUI {
             return null;
         }
 
-        return null;
+        switch (mealName) {
+
+            // ITALIAN MEALS
+            case "Tomato Bruschetta":
+                return "tomato_bruschetta";
+
+            case "Spaghetti Bolognese":
+                return "spaghetti_bolognese";
+
+            case "Homemade Lemonade":
+                return "homemade_lemonade";
+
+            // CHICKEN MEALS
+            case "Chicken Wings":
+                return "chicken_wings";
+
+            case "Roast Chicken Dinner":
+                return "roast_chicken_dinner";
+
+            case "Chocolate Brownie":
+                return "chocolate_brownie";
+
+            // AMERICAN MEALS
+            case "Loaded Potato Skins":
+                return "loaded_potato_skins";
+
+            case "Cheeseburger":
+                return "cheeseburger";
+
+            case "Strawberry Cheesecake":
+                return "strawberry_cheesecake";
+
+            // FANCY MEALS
+            case "Shrimp Cocktail":
+                return "shrimp_cocktail";
+
+            case "Grilled Salmon":
+                return "grilled_salmon";
+
+            case "Chocolate Lava Cake":
+                return "chocolate_lava_cake";
+
+            default:
+                return null;
+        }
     }
 
     // --------------------------------

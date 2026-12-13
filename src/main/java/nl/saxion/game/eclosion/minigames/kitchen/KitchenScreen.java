@@ -205,6 +205,26 @@ public class KitchenScreen extends ScalableGameScreen {
         pantryIngredients.add(new IngredientIcon("Tomatoes", "tomatoes", 60, 55));
         pantryIngredients.add(new IngredientIcon("Tomato sauce", "tomato_sauce", 235, 485));
         pantryIngredients.add(new IngredientIcon("Water", "water", 185, 110));
+
+        // ITALIAN MEALS
+        GameApp.addTexture("tomato_bruschetta", "textures/KitchenGamePlayImages/food_dishes/Tomato_Bruschetta.png");
+        GameApp.addTexture("spaghetti_bolognese", "textures/KitchenGamePlayImages/food_dishes/Spaghetti_Bolognese.png");
+        GameApp.addTexture("homemade_lemonade", "textures/KitchenGamePlayImages/food_dishes/Homemade_Lemonade.png");
+
+// CHICKEN MEALS
+        GameApp.addTexture("chicken_wings", "textures/KitchenGamePlayImages/food_dishes/Chicken_Wings.png");
+        GameApp.addTexture("roast_chicken_dinner", "textures/KitchenGamePlayImages/food_dishes/Roast_Chicken_Dinner.png");
+        GameApp.addTexture("chocolate_brownie", "textures/KitchenGamePlayImages/food_dishes/Chocolate_Brownie.png");
+
+// AMERICAN MEALS
+        GameApp.addTexture("loaded_potato_skins", "textures/KitchenGamePlayImages/food_dishes/Loaded_Potato_Skins.png");
+        GameApp.addTexture("cheeseburger", "textures/KitchenGamePlayImages/food_dishes/Cheeseburger.png");
+        GameApp.addTexture("strawberry_cheesecake", "textures/KitchenGamePlayImages/food_dishes/Strawberry_Cheesecake.png");
+
+// FANCY MEALS
+        GameApp.addTexture("shrimp_cocktail", "textures/KitchenGamePlayImages/food_dishes/Shrimp_Cocktail.png");
+        GameApp.addTexture("grilled_salmon", "textures/KitchenGamePlayImages/food_dishes/Grilled_Salmon.png");
+        GameApp.addTexture("chocolate_lava_cake", "textures/KitchenGamePlayImages/food_dishes/Chocolate_Lava_Cake.png");
     }
 
     public KitchenScreen() {
@@ -419,7 +439,6 @@ public class KitchenScreen extends ScalableGameScreen {
             GameApp.addSound("sfx_cancel",    "audio/sfx/cancel.wav");
 
 
-
         }
 
         // SET UP INPUT
@@ -490,40 +509,77 @@ public class KitchenScreen extends ScalableGameScreen {
         };
 
 
-        // COOKING INPUT PROCESSOR
+
+// COOKING INPUT PROCESSOR
         cookingInputProcessor = new InputAdapter() {
 
-            // ESCAPE THE MINIGAME
+            // KEYBOARD INPUT
             @Override
             public boolean keyDown(int keycode) {
 
+                // CONTINUE AFTER A COURSE HAS BEEN REVEALED
+                if (mealRevealed && keycode == Input.Keys.ENTER) {
+
+                    recipeGame.advanceToNextCourse();
+
+                    if (!recipeGame.isGameComplete()) {
+
+                        // Prepare the next course
+                        mealRevealed = false;
+                        cookingPhase = false;
+                        recipeRiddleActive = true;
+
+                        cookingFeedback = "";
+                        pendingCookingInstructions = false;
+                        showCookingInstructions = false;
+
+                        draggingIngredient = false;
+                        draggingSlot = false;
+                        draggedIngredientIndex = -1;
+                        selectedSlotIndex = -1;
+
+                        kitchenMinigame.resetCollectionAnimation();
+
+                        GameApp.playSound("sfx_ui_start");
+
+                    } else {
+
+                        // All three courses are complete
+                        mealRevealed = false;
+                        cookingPhase = false;
+                        recipeRiddleActive = false;
+                        gameStarted = false;
+
+                        cookingFeedback = "";
+                        GameApp.playSound("sfx_reveal");
+                    }
+
+                    return true;
+                }
+
+                // ESCAPE THE MINIGAME
                 if (keycode == Input.Keys.ESCAPE && gameStarted) {
+
                     GameApp.playSound("sfx_cancel");
-                    // RETURN TO NORMAL KITCHEN
+
                     gameStarted = false;
                     cookingPhase = false;
                     recipeRiddleActive = false;
 
-                    // CLOSE PANELS
                     showInstructions = false;
                     showCookingInstructions = false;
                     pendingCookingInstructions = false;
 
-                    // RESET REVEAL AND FEEDBACK
                     mealRevealed = false;
                     cookingFeedback = "";
 
-                    // STOP DRAGGING
                     draggingIngredient = false;
                     draggingSlot = false;
 
                     draggedIngredientIndex = -1;
                     selectedSlotIndex = -1;
 
-                    // RESET ANIMATION
                     kitchenMinigame.resetCollectionAnimation();
-
-                    // RESET RECIPE
                     recipeGame.reset();
 
                     return true;
@@ -532,7 +588,7 @@ public class KitchenScreen extends ScalableGameScreen {
                 return false;
             }
 
-
+            // TOUCH INPUT
             @Override
             public boolean touchDown(
                     int screenX,
@@ -541,19 +597,17 @@ public class KitchenScreen extends ScalableGameScreen {
                     int button
             ) {
 
-                if (!cookingPhase ||
-                        button != Input.Buttons.LEFT) {
+                if (!cookingPhase || button != Input.Buttons.LEFT) {
                     return false;
                 }
 
-                List<String> slots =
-                        cookingGame.getCookingSlots();
+                List<String> slots = cookingGame.getCookingSlots();
 
                 float gameX =
-                        screenX * (1280f / Gdx.graphics.getWidth());
+                        screenX * 1280f / Gdx.graphics.getWidth();
 
                 float gameY =
-                        720 - screenY * (720f / Gdx.graphics.getHeight());
+                        720f - screenY * 720f / Gdx.graphics.getHeight();
 
                 mouseX = gameX;
                 mouseY = gameY;
@@ -566,7 +620,7 @@ public class KitchenScreen extends ScalableGameScreen {
 
                 float startX = (1280 - totalWidth) / 2f;
 
-                // CHECK IF A FILLED SLOT WAS CLICKED
+                // CHECK FILLED SLOTS
                 for (int i = 0; i < slotCount; i++) {
 
                     float slotX =
@@ -580,29 +634,27 @@ public class KitchenScreen extends ScalableGameScreen {
 
                         selectedSlotIndex = i;
                         draggingSlot = true;
-                        GameApp.playSound("sfx_pickup");
 
+                        GameApp.playSound("sfx_pickup");
                         return true;
                     }
                 }
 
-                // CHECK IF AN INGREDIENT WAS CLICKED
-                List<String> ingredients =
-                        cookingGame.getIngredients();
+                // CHECK INGREDIENTS
+                List<String> ingredients = cookingGame.getIngredients();
+
+                float ingredientTotalWidth =
+                        ingredients.size() * INGREDIENT_SIZE
+                                + (ingredients.size() - 1) * INGREDIENT_GAP;
+
+                float ingredientStartX =
+                        (1280 - ingredientTotalWidth) / 2f;
 
                 for (int i = 0; i < ingredients.size(); i++) {
 
                     if (ingredients.get(i) == null) {
                         continue;
                     }
-
-                    float ingredientTotalWidth =
-                            ingredients.size() * INGREDIENT_SIZE
-                                    + (ingredients.size() - 1)
-                                    * INGREDIENT_GAP;
-
-                    float ingredientStartX =
-                            (1280 - ingredientTotalWidth) / 2f;
 
                     float ingredientX =
                             ingredientStartX
@@ -615,15 +667,14 @@ public class KitchenScreen extends ScalableGameScreen {
 
                         draggedIngredientIndex = i;
                         draggingIngredient = true;
-                        GameApp.playSound("sfx_pickup");
 
+                        GameApp.playSound("sfx_pickup");
                         return true;
                     }
                 }
 
                 return true;
             }
-
 
             @Override
             public boolean touchDragged(
@@ -636,15 +687,13 @@ public class KitchenScreen extends ScalableGameScreen {
                     return false;
                 }
 
-                mouseX =
-                        screenX * (1280f / Gdx.graphics.getWidth());
+                mouseX = screenX * 1280f / Gdx.graphics.getWidth();
 
-                mouseY =
-                        720 - screenY * (720f / Gdx.graphics.getHeight());
+                mouseY = 720f
+                        - screenY * 720f / Gdx.graphics.getHeight();
 
                 return true;
             }
-
 
             @Override
             public boolean touchUp(
@@ -654,17 +703,17 @@ public class KitchenScreen extends ScalableGameScreen {
                     int button
             ) {
 
-                if (!cookingPhase) {
+                if (!cookingPhase || button != Input.Buttons.LEFT) {
                     return false;
                 }
 
                 float gameX =
-                        screenX * (1280f / Gdx.graphics.getWidth());
+                        screenX * 1280f / Gdx.graphics.getWidth();
 
                 float gameY =
-                        720 - screenY * (720f / Gdx.graphics.getHeight());
+                        720f - screenY * 720f / Gdx.graphics.getHeight();
 
-                // CHECK SUBMIT BUTTON
+                // SUBMIT BUTTON
                 if (!mealRevealed
                         && gameX >= 510
                         && gameX <= 770
@@ -677,18 +726,16 @@ public class KitchenScreen extends ScalableGameScreen {
                     return true;
                 }
 
-                // MOVE OR SWAP A FILLED SLOT
+                // MOVE OR SWAP A SLOT
                 if (draggingSlot && selectedSlotIndex != -1) {
 
-                    int slotCount =
-                            cookingGame.getCookingSlots().size();
+                    int slotCount = cookingGame.getCookingSlots().size();
 
                     float totalWidth =
                             slotCount * SLOT_WIDTH
                                     + (slotCount - 1) * SLOT_GAP;
 
-                    float startX =
-                            (1280 - totalWidth) / 2f;
+                    float startX = (1280 - totalWidth) / 2f;
 
                     for (int i = 0; i < slotCount; i++) {
 
@@ -702,7 +749,6 @@ public class KitchenScreen extends ScalableGameScreen {
 
                             GameApp.playSound("sfx_swap");
                             cookingGame.swapSlots(selectedSlotIndex, i);
-
                             break;
                         }
                     }
@@ -711,19 +757,16 @@ public class KitchenScreen extends ScalableGameScreen {
                     draggingSlot = false;
                 }
 
-                // PLACE AN INGREDIENT INTO A SLOT
-                if (draggingIngredient &&
-                        draggedIngredientIndex != -1) {
+                // PLACE AN INGREDIENT
+                if (draggingIngredient && draggedIngredientIndex != -1) {
 
-                    int slotCount =
-                            cookingGame.getCookingSlots().size();
+                    int slotCount = cookingGame.getCookingSlots().size();
 
                     float totalWidth =
                             slotCount * SLOT_WIDTH
                                     + (slotCount - 1) * SLOT_GAP;
 
-                    float startX =
-                            (1280 - totalWidth) / 2f;
+                    float startX = (1280 - totalWidth) / 2f;
 
                     for (int i = 0; i < slotCount; i++) {
 
@@ -736,6 +779,7 @@ public class KitchenScreen extends ScalableGameScreen {
                                 && gameY <= SLOT_Y + SLOT_HEIGHT) {
 
                             GameApp.playSound("sfx_place");
+
                             cookingGame.placeIngredient(
                                     draggedIngredientIndex,
                                     i
@@ -752,6 +796,7 @@ public class KitchenScreen extends ScalableGameScreen {
                 return true;
             }
         };
+
 
 
         // INPUT MULTIPLEXER
