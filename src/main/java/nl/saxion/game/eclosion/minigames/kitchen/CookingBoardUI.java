@@ -348,20 +348,6 @@ public class CookingBoardUI {
             return null;
         }
 
-        String name = mealName.toLowerCase();
-
-        if (name.contains("tomato")) {
-            return "tomato_pasta";
-        }
-
-        if (name.contains("grilled")) {
-            return "grilled_cheese";
-        }
-
-        if (name.contains("chicken") || name.contains("rice")) {
-            return "rice_bowl";
-        }
-
         return null;
     }
 

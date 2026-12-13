@@ -1,5 +1,5 @@
 package nl.saxion.game;
-
+import nl.saxion.game.eclosion.minigames.kitchen.KitchenMinigame;
 import nl.saxion.game.eclosion.explore.ExploreScreen;
 import nl.saxion.game.eclosion.explore.TimeOfDay;
 import nl.saxion.game.eclosion.items.Items;
@@ -25,7 +25,7 @@ public class Main {
 
         // Start on the title screen (any key -> menu -> New Game -> Ageha's room)
         // opens in fullscreen right away if that was saved (no small black window first)
-        GameApp.start("Eclosion", 1280, 720, 60, Settings.savedFullscreen(), "TitleScreen");
+        GameApp.start("Eclosion", 1280, 720, 60, Settings.savedFullscreen(), "KitchenScreen");
     }
 
     /**

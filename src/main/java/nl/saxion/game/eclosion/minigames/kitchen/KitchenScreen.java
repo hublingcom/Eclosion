@@ -124,11 +124,7 @@ public class KitchenScreen extends ScalableGameScreen {
     private final RecipeGame recipeGame = new RecipeGame();
     private final CookingGame cookingGame = new CookingGame();
 
-    // INGREDIENT COLLECTION ANIMATION
-    private String animatingIngredient = "";
-    private float collectionAnimationTime = 0f;
 
-    private static final float COLLECTION_ANIMATION_DURATION = 1.5f;
 
     // KITCHEN MINIGAME
     private final KitchenMinigame kitchenMinigame =
@@ -249,6 +245,7 @@ public class KitchenScreen extends ScalableGameScreen {
             // CREATE PANEL RESOURCES
             instructionPanel.create();
             kitchenMinigame.create();
+            kitchenMinigame.createPantryIngredients();
             cookingBoardUI.create();
 
             sparkleRenderer = new ShapeRenderer();
@@ -524,8 +521,7 @@ public class KitchenScreen extends ScalableGameScreen {
                     selectedSlotIndex = -1;
 
                     // RESET ANIMATION
-                    animatingIngredient = "";
-                    collectionAnimationTime = 0f;
+                    kitchenMinigame.resetCollectionAnimation();
 
                     // RESET RECIPE
                     recipeGame.reset();
@@ -781,21 +777,11 @@ public class KitchenScreen extends ScalableGameScreen {
             mouseY = 720f - Gdx.input.getY() * 720f / Gdx.graphics.getHeight();
         }
         // UPDATE INGREDIENT COLLECTION ANIMATION
-        if (!animatingIngredient.isEmpty()) {
+        if (kitchenMinigame.updateCollectionAnimation(delta)) {
 
-            collectionAnimationTime += delta;
-
-            if (collectionAnimationTime >=
-                    COLLECTION_ANIMATION_DURATION) {
-
-                animatingIngredient = "";
-                collectionAnimationTime = 0f;
-
-                if (pendingCookingInstructions) {
-
-                    pendingCookingInstructions = false;
-                    showCookingInstructions = true;
-                }
+            if (pendingCookingInstructions) {
+                pendingCookingInstructions = false;
+                showCookingInstructions = true;
             }
         }
 
@@ -827,11 +813,10 @@ public class KitchenScreen extends ScalableGameScreen {
 
         // DRAW INGREDIENTS
         if (gameStarted && !cookingPhase) {
-            drawIngredientSprites();
-        }
-
-        if (gameStarted && cookingPhase) {
-            drawCookingIngredients();
+            kitchenMinigame.drawIngredientSprites(
+                    recipeGame,
+                    kitchenMinigame.getAnimatingIngredient()
+            );
         }
 
 
@@ -845,6 +830,7 @@ public class KitchenScreen extends ScalableGameScreen {
                 );
 
             } else {
+                drawCookingIngredients(); // DRAW FOOD ABOVE THE SLOTS
 
                 drawCookingSlots();
 
@@ -971,7 +957,7 @@ public class KitchenScreen extends ScalableGameScreen {
 
 
         // DRAW INGREDIENT COLLECTION ANIMATION
-        drawCollectionAnimation();
+        kitchenMinigame.drawCollectionAnimation(recipeGame);
     }
 
 
@@ -1028,97 +1014,39 @@ public class KitchenScreen extends ScalableGameScreen {
         );
     }
 
+
     private void handleIngredientClick(float x, float y) {
 
-        for (IngredientIcon ingredient : pantryIngredients) {
+        KitchenMinigame.IngredientIcon ingredient =
+                kitchenMinigame.handleIngredientClick(
+                        x,
+                        y,
+                        recipeGame
+                );
 
-            if (ingredient.bounds.contains(x, y)) {
+        if (ingredient == null) {
+            return;
+        }
 
-                boolean correct =
-                        recipeGame.trySelectIngredient(ingredient.name);
+        kitchenMinigame.startCollectionAnimation(ingredient);
 
-                if (correct) {
+        if (recipeGame.getCollectedCount()
+                == recipeGame.getTotalIngredients()) {
 
-                    GameApp.playSound("sfx_correct");
-                    GameApp.playSound("sfx_collect");
+            cookingGame.startCooking(
+                    recipeGame.getCollectedIngredients()
+            );
 
-                    animatingIngredient = ingredient.name;
-                    collectionAnimationTime = 0f;
+            mealRevealed = false;
+            cookingFeedback = "";
 
-                    if (recipeGame.getCollectedCount()
-                            == recipeGame.getTotalIngredients()) {
-
-                        cookingGame.startCooking(
-                                recipeGame.getCollectedIngredients()
-                        );
-
-                        mealRevealed = false;
-                        cookingFeedback = "";
-
-                        pendingCookingInstructions = true;
-                        cookingPhase = false;
-                        recipeRiddleActive = false;
-                    }
-
-                } else {
-                    GameApp.playSound("sfx_wrong");
-                }
-
-                return;
-            }
+            pendingCookingInstructions = true;
+            cookingPhase = false;
+            recipeRiddleActive = false;
         }
     }
 
 
-    private void drawIngredientSprites() {
-
-        GameApp.startSpriteRendering();
-
-        List<String> collected =
-                recipeGame.getCollectedIngredients();
-
-        // Draw ingredients that have not been collected
-        for (IngredientIcon ingredient : pantryIngredients) {
-
-            if (!collected.contains(ingredient.name)) {
-
-                GameApp.drawTexture(
-                        ingredient.textureKey,
-                        ingredient.bounds.x,
-                        ingredient.bounds.y,
-                        ingredient.bounds.width,
-                        ingredient.bounds.height
-                );
-            }
-        }
-
-        // Draw collected ingredients on the counter
-        for (int i = 0; i < collected.size(); i++) {
-
-            String ingredientName = collected.get(i);
-
-            if (ingredientName.equals(animatingIngredient)) {
-                continue;
-            }
-
-            IngredientIcon ingredient = getIngredientIcon(ingredientName);
-
-            if (ingredient != null) {
-
-                float counterX = 520 + (i * 65);
-                float counterY = 230;
-
-                GameApp.drawTexture(
-                        ingredient.textureKey,
-                        counterX,
-                        counterY,
-                        55,
-                        55
-                );
-            }
-        }
-        GameApp.endSpriteRendering();
-    }
     private IngredientIcon getIngredientIcon(String name) {
 
         for (IngredientIcon ingredient : pantryIngredients) {
@@ -1132,226 +1060,52 @@ public class KitchenScreen extends ScalableGameScreen {
     }
 
 
-    private void drawSparkles() {
-
-        if (sparkleRenderer == null ||
-                animatingIngredient.isEmpty()) {
-            return;
-        }
-
-        float pulse = 0.5f + 0.5f *
-                com.badlogic.gdx.math.MathUtils.sin(
-                        collectionAnimationTime * 12f
-                );
-
-        float radius = 5f + pulse * 9f;
-
-        sparkleRenderer.begin(ShapeRenderer.ShapeType.Line);
-
-        sparkleRenderer.setColor(
-                0.98f,
-                0.48f,
-                0.78f,
-                0.5f + pulse * 0.5f
-        );
-
-        drawSparkle(560, 445, radius);
-        drawSparkle(720, 445, radius);
-        drawSparkle(555, 345, radius);
-        drawSparkle(725, 345, radius);
-        drawSparkle(640, 480, radius);
-
-        sparkleRenderer.end();
-    }
-
-
-    private void drawSparkle(
-            float x,
-            float y,
-            float radius
-    ) {
-
-        sparkleRenderer.line(
-                x - radius, y,
-                x + radius, y
-        );
-
-        sparkleRenderer.line(
-                x, y - radius,
-                x, y + radius
-        );
-
-        sparkleRenderer.line(
-                x - radius * 0.6f,
-                y - radius * 0.6f,
-                x + radius * 0.6f,
-                y + radius * 0.6f
-        );
-
-        sparkleRenderer.line(
-                x - radius * 0.6f,
-                y + radius * 0.6f,
-                x + radius * 0.6f,
-                y - radius * 0.6f
-        );
-    }
-
-
-    private void drawCollectionAnimation() {
-
-        if (animatingIngredient.isEmpty()) {
-            return;
-        }
-
-        float progress =
-                collectionAnimationTime /
-                        COLLECTION_ANIMATION_DURATION;
-
-        // INGREDIENT START POSITION
-        float startX = 640f - 65f;
-        float startY = 390f - 65f;
-
-        int ingredientIndex =
-                recipeGame.getCollectedIngredients().size() - 1;
-
-        float targetX = 520f + ingredientIndex * 65f;
-        float targetY = 230f;
-
-        float x = startX + (targetX - startX) * progress;
-        float y = startY + (targetY - startY) * progress;
-
-        float size = 130f - (75f * progress);
-
-        GameApp.startSpriteRendering();
-
-        // DRAW SELECTED INGREDIENT
-        IngredientIcon ingredient = getIngredientIcon(animatingIngredient);
-
-        if (ingredient != null) {
-
-            GameApp.startSpriteRendering();
-
-            GameApp.drawTexture(
-                    ingredient.textureKey,
-                    x,
-                    y,
-                    size,
-                    size
-            );
-
-            GameApp.endSpriteRendering();
-        }
-
-        GameApp.endSpriteRendering();
-
-
-        // DRAW INGREDIENT BANNER
-        sparkleRenderer.begin(ShapeRenderer.ShapeType.Filled);
-
-        sparkleRenderer.setColor(
-                0.20f,
-                0.08f,
-                0.22f,
-                0.95f
-        );
-
-        sparkleRenderer.rect(
-                520,
-                y - 55,
-                240,
-                32
-        );
-
-        sparkleRenderer.end();
-
-
-        // DRAW BANNER BORDER
-        sparkleRenderer.begin(ShapeRenderer.ShapeType.Line);
-
-        sparkleRenderer.setColor(
-                0.85f,
-                0.48f,
-                0.72f,
-                1f
-        );
-
-        sparkleRenderer.rect(
-                520,
-                y - 55,
-                240,
-                32
-        );
-
-        // DECORATIVE SCROLL ENDS
-        sparkleRenderer.line(
-                520, y - 55,
-                508, y - 49
-        );
-
-        sparkleRenderer.line(
-                508, y - 49,
-                520, y - 39
-        );
-
-        sparkleRenderer.line(
-                760, y - 55,
-                772, y - 49
-        );
-
-        sparkleRenderer.line(
-                772, y - 49,
-                760, y - 39
-        );
-
-        sparkleRenderer.end();
-
-
-        // DRAW INGREDIENT NAME
-        float textWidth =
-                animatingIngredient.length() * 14f;
-
-        float textX = 640f - textWidth / 2f;
-
-        GameApp.startSpriteRendering();
-
-        GameApp.drawText(
-                "Zeyada",
-                animatingIngredient.toUpperCase(),
-                textX,
-                y - 48f,
-                com.badlogic.gdx.graphics.Color.WHITE
-        );
-
-        GameApp.endSpriteRendering();
-
-        drawSparkles();
-    }
 
 
     private void checkCookingOrder() {
 
-        if (cookingGame.isCorrectOrder(
-                recipeGame.getCorrectOrder()
-        )) {
+        List<String> playerOrder =
+                cookingGame.getCookingSlots();
 
-            cookingBoardUI.resetReveal();   // see the note below
+        List<String> correctOrder =
+                recipeGame.getCorrectOrder();
+
+        int correctPositions = 0;
+
+        // Count how many ingredients are in the correct positions
+        for (int i = 0; i < correctOrder.size(); i++) {
+
+            String playerIngredient = playerOrder.get(i);
+            String correctIngredient = correctOrder.get(i);
+
+            if (playerIngredient != null &&
+                    playerIngredient.equalsIgnoreCase(correctIngredient)) {
+
+                correctPositions++;
+            }
+        }
+
+        // ALL POSITIONS ARE CORRECT
+        if (correctPositions == correctOrder.size()) {
+
+            cookingBoardUI.resetReveal();
             mealRevealed = true;
             GameApp.playSound("sfx_reveal");
 
             cookingFeedback =
-                    "Correct! You remembered the recipe!";
-            TimeOfDay.minigamePlayed();   // won: back in the hall the night comes, like the other minigames
-            Items.give(Items.SILVER_SPOON);   // memory item: shown back in the main hall
+                    "Perfect! You remembered the recipe!";
+
+            TimeOfDay.minigamePlayed();
+            Items.give(Items.SILVER_SPOON);
 
         } else {
 
             GameApp.playSound("sfx_order_bad");
 
             cookingFeedback =
-                    "Not quite! Try rearranging the ingredients.";
+                    correctPositions + " ingredients are in the correct positions!";
         }
     }
-
 
     private void drawDraggedIngredient() {
 

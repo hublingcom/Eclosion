@@ -196,7 +196,7 @@ public class RecipeGame {
                                 "I'm leafy, green and add a satisfying crunch to sandwiches."),
                         new Ingredient("Mayonnaise",
                                 "I'm creamy, pale and often found hiding in sandwiches and sauces."),
-                        new Ingredient("Lemon",
+                        new Ingredient("Lemons",
                                 "I'm yellow, sour and make your face do a funny dance.")
                 ),
 
