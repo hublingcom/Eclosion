@@ -95,9 +95,17 @@ public class CookingBoardUI {
 
             if (ingredient != null && !ingredient.isEmpty()) {
 
-                String textureKey = ingredient
-                        .toLowerCase()
-                        .replace(" ", "_");
+                String textureKey;
+
+                if (ingredient.equalsIgnoreCase("Chicken Wings")) {
+                    textureKey = "chicken_wings_ingredient";
+                } else {
+                    textureKey = ingredient.toLowerCase().replace(" ", "_");
+
+                    if (textureKey.equals("onion")) {
+                        textureKey = "onions";
+                    }
+                }
 
                 GameApp.drawTexture(
                         textureKey,
@@ -216,9 +224,9 @@ public class CookingBoardUI {
         float progress = Math.min(revealTime / 1.2f, 1f);
 
         // Food image grows into position
-        float imageSize = 220f * (0.65f + 0.35f * progress);
+        float imageSize = 120f * (0.65f + 0.35f * progress);
 
-        float imageX = 640 - imageSize / 2f;
+        float imageX = 640 - imageSize;
         float imageY = 350 - imageSize / 2f;
 
         float pulse = (float) Math.sin(revealTime * 3f);
@@ -303,6 +311,7 @@ public class CookingBoardUI {
 
         String textureKey = getMealTexture(mealName);
 
+
         GameApp.startSpriteRendering();
 
         // Reveal heading
@@ -315,13 +324,14 @@ public class CookingBoardUI {
         );
 
         // Finished meal image
+        // Finished complete meal table image
         if (textureKey != null) {
 
             GameApp.drawTexture(
                     textureKey,
                     imageX,
                     imageY,
-                    imageSize,
+                    imageSize * 2,
                     imageSize
             );
         }
@@ -336,6 +346,43 @@ public class CookingBoardUI {
         );
 
         GameApp.endSpriteRendering();
+    }
+
+    private String getTableTexture(String mealName) {
+
+        if (mealName == null) {
+            return null;
+        }
+
+        switch (mealName) {
+
+            // ITALIAN MEAL
+            case "Tomato Bruschetta":
+            case "Spaghetti Bolognese":
+            case "Homemade Lemonade":
+                return "table_1";
+
+            // CHICKEN MEAL
+            case "Chicken Wings":
+            case "Roast Chicken Dinner":
+            case "Chocolate Brownie":
+                return "table_2";
+
+            // AMERICAN MEAL
+            case "Loaded Potato Skins":
+            case "Cheeseburger":
+            case "Strawberry Cheesecake":
+                return "table_3";
+
+            // FANCY MEAL
+            case "Shrimp Cocktail":
+            case "Grilled Salmon":
+            case "Chocolate Lava Cake":
+                return "table_4";
+
+            default:
+                return null;
+        }
     }
 
     // --------------------------------
@@ -389,6 +436,88 @@ public class CookingBoardUI {
 
             case "Chocolate Lava Cake":
                 return "chocolate_lava_cake";
+
+            default:
+                return null;
+        }
+    }
+    public void drawFinalTableReveal(String menuName) {
+
+        revealTime += Gdx.graphics.getDeltaTime();
+
+        float progress = Math.min(revealTime / 1.2f, 1f);
+
+        String textureKey = getFinalTableTexture(menuName);
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+
+        shapeRenderer.setColor(0.12f, 0.045f, 0.14f, 0.97f);
+        shapeRenderer.rect(350, 125, 580, 470);
+
+        shapeRenderer.setColor(0.45f, 0.12f, 0.48f, 0.20f);
+        shapeRenderer.circle(640, 355, 190);
+
+        shapeRenderer.end();
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        shapeRenderer.setColor(0.95f, 0.60f, 0.80f, 1f);
+        shapeRenderer.rect(350, 125, 580, 470);
+
+        shapeRenderer.setColor(0.65f, 0.32f, 0.58f, 1f);
+        shapeRenderer.rect(360, 135, 560, 450);
+
+        shapeRenderer.end();
+
+        GameApp.startSpriteRendering();
+
+        GameApp.drawText(
+                "Fraunces",
+                "YOUR COMPLETE MENU!",
+                510,
+                550,
+                new Color(1f, 0.85f, 0.95f, progress)
+        );
+
+        if (textureKey != null) {
+            GameApp.drawTexture(
+                    textureKey,
+                    390,
+                    220,
+                    500,
+                    280
+            );
+        }
+
+        GameApp.drawText(
+                "Fraunces",
+                menuName,
+                520,
+                175,
+                new Color(1f, 0.91f, 0.97f, progress)
+        );
+
+        GameApp.endSpriteRendering();
+    }
+
+    private String getFinalTableTexture(String menuName) {
+
+        if (menuName == null) {
+            return null;
+        }
+
+        switch (menuName) {
+            case "Italian Meal":
+                return "table_1";
+
+            case "Chicken Dinner":
+                return "table_2";
+
+            case "American Dinner":
+                return "table_3";
+
+            case "Fancy Dinner":
+                return "table_4";
 
             default:
                 return null;

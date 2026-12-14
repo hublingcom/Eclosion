@@ -116,7 +116,7 @@ public class RecipeGame {
         menus.add(new Menu("Chicken Dinner",
 
                 new Course("Chicken Wings", CourseType.STARTER,
-                        new Ingredient("Chicken wings",
+                        new Ingredient("Chicken Wings",
                                 "I'm a bird's favourite body part to fly with, but on a plate I'm usually covered in sauce."),
                         new Ingredient("Flour",
                                 "I'm a fine powder made from grain. Bakers would be lost without me."),
@@ -412,7 +412,7 @@ public class RecipeGame {
     }
 
     public String getRevealMealName() {
-        return getMealName();
+        return selectedMenu == null ? "" : selectedMenu.name;
     }
 
     public String getMenuName() {

@@ -48,7 +48,7 @@ public class KitchenMinigame  {
         pantryIngredients.add(new IngredientIcon("Carrot", "carrot", 185, 245));
         pantryIngredients.add(new IngredientIcon("Cheese", "cheese", 140, 110));
         pantryIngredients.add(new IngredientIcon("Chicken", "chicken", 140, 315));
-        pantryIngredients.add(new IngredientIcon("Chicken Wings", "chicken_wings", 95, 315));
+        pantryIngredients.add(new IngredientIcon("Chicken Wings", "chicken_wings_ingredient", 95, 315));
         pantryIngredients.add(new IngredientIcon("Chocolate", "chocolate", 253, 60));
 
         pantryIngredients.add(new IngredientIcon("Cream Cheese", "cream_cheese", 95, 110));
@@ -97,7 +97,7 @@ public class KitchenMinigame  {
         GameApp.addTexture("carrot", "textures/KitchenGamePlayImages/food_icons/Carrot.png");
         GameApp.addTexture("cheese", "textures/KitchenGamePlayImages/food_icons/cheese.png");
         GameApp.addTexture("chicken", "textures/KitchenGamePlayImages/food_icons/chicken.png");
-        GameApp.addTexture("chicken_wings", "textures/KitchenGamePlayImages/food_icons/Chicken_Wings.png");
+        GameApp.addTexture("chicken_wings_ingredient", "textures/KitchenGamePlayImages/food_icons/Chicken_Wings.png");
         GameApp.addTexture("chocolate", "textures/KitchenGamePlayImages/food_icons/Chocolate.png");
         GameApp.addTexture("cream_cheese", "textures/KitchenGamePlayImages/food_icons/Cream_Cheese.png");
         GameApp.addTexture("eggs", "textures/KitchenGamePlayImages/food_icons/Eggs.png");

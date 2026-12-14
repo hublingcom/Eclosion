@@ -105,6 +105,7 @@ public class KitchenScreen extends ScalableGameScreen {
     private boolean recipeRiddleActive = false;
     private boolean cookingPhase = false;
     private boolean mealRevealed = false;
+    private boolean fullCourseRevealed = false;
 
     private String cookingFeedback = "";
 
@@ -174,7 +175,7 @@ public class KitchenScreen extends ScalableGameScreen {
         pantryIngredients.add(new IngredientIcon("Carrot", "carrot", 185, 245));
         pantryIngredients.add(new IngredientIcon("Cheese", "cheese", 140, 110));
         pantryIngredients.add(new IngredientIcon("Chicken", "chicken", 140, 315));
-        pantryIngredients.add(new IngredientIcon("Chicken Wings", "chicken_wings", 95, 315));
+        pantryIngredients.add(new IngredientIcon("Chicken Wings Ingredient", "chicken_wings_ingredient", 95, 315));
         pantryIngredients.add(new IngredientIcon("Chocolate", "chocolate", 253, 60));
 
         // Third row
@@ -401,7 +402,7 @@ public class KitchenScreen extends ScalableGameScreen {
             GameApp.addTexture("carrot", "textures/KitchenGamePlayImages/food_icons/Carrot.png");
             GameApp.addTexture("cheese", "textures/KitchenGamePlayImages/food_icons/cheese.png");
             GameApp.addTexture("chicken", "textures/KitchenGamePlayImages/food_icons/chicken.png");
-            GameApp.addTexture("chicken_wings", "textures/KitchenGamePlayImages/food_icons/Chicken_Wings.png");
+            GameApp.addTexture("chicken_wings_ingredient", "textures/KitchenGamePlayImages/food_icons/Chicken_Wings.png");
             GameApp.addTexture("chocolate", "textures/KitchenGamePlayImages/food_icons/Chocolate.png");
             GameApp.addTexture("cream_cheese", "textures/KitchenGamePlayImages/food_icons/Cream_Cheese.png");
             GameApp.addTexture("eggs", "textures/KitchenGamePlayImages/food_icons/Eggs.png");
@@ -438,7 +439,18 @@ public class KitchenScreen extends ScalableGameScreen {
             GameApp.addSound("sfx_reveal",    "audio/sfx/meal_reveal.wav");
             GameApp.addSound("sfx_cancel",    "audio/sfx/cancel.wav");
 
+// COMPLETE MEAL TABLES
+            GameApp.addTexture("table_1",
+                    "textures/KitchenGamePlayImages/food_dishes/Table_1.png");
 
+            GameApp.addTexture("table_2",
+                    "textures/KitchenGamePlayImages/food_dishes/Table_2.png");
+
+            GameApp.addTexture("table_3",
+                    "textures/KitchenGamePlayImages/food_dishes/Table_3.png");
+
+            GameApp.addTexture("table_4",
+                    "textures/KitchenGamePlayImages/food_dishes/Table_4.png");
         }
 
         // SET UP INPUT
@@ -524,7 +536,6 @@ public class KitchenScreen extends ScalableGameScreen {
 
                     if (!recipeGame.isGameComplete()) {
 
-                        // Prepare the next course
                         mealRevealed = false;
                         cookingPhase = false;
                         recipeRiddleActive = true;
@@ -544,15 +555,34 @@ public class KitchenScreen extends ScalableGameScreen {
 
                     } else {
 
-                        // All three courses are complete
                         mealRevealed = false;
                         cookingPhase = false;
                         recipeRiddleActive = false;
-                        gameStarted = false;
 
+                        fullCourseRevealed = true;
+
+                        cookingBoardUI.resetReveal();
                         cookingFeedback = "";
+
                         GameApp.playSound("sfx_reveal");
                     }
+
+                    return true;
+                }
+
+// CLOSE FINAL TABLE AND GIVE REWARD
+                if (fullCourseRevealed && keycode == Input.Keys.ENTER) {
+
+                    fullCourseRevealed = false;
+                    gameStarted = false;
+
+                    cookingPhase = false;
+                    recipeRiddleActive = false;
+
+                    TimeOfDay.minigamePlayed();
+                    Items.give(Items.SILVER_SPOON);
+
+                    GameApp.playSound("sfx_ui_start");
 
                     return true;
                 }
@@ -866,23 +896,22 @@ public class KitchenScreen extends ScalableGameScreen {
 
 
         // DRAW COOKING BOARD
-        if (gameStarted && cookingPhase) {
+        if (gameStarted && fullCourseRevealed) {
+
+            cookingBoardUI.drawFinalTableReveal(recipeGame.getMenuName());
+
+        } else if (gameStarted && cookingPhase) {
 
             if (mealRevealed) {
 
-                cookingBoardUI.drawMealReveal(
-                        recipeGame.getMealName()
-                );
+                cookingBoardUI.drawMealReveal(recipeGame.getMealName());
 
             } else {
-                drawCookingIngredients(); // DRAW FOOD ABOVE THE SLOTS
 
+                drawCookingIngredients();
                 drawCookingSlots();
-
                 cookingBoardUI.drawTitle();
-
                 cookingBoardUI.drawSubmitButton();
-
                 drawDraggedIngredient();
             }
         }
@@ -1024,10 +1053,17 @@ public class KitchenScreen extends ScalableGameScreen {
             String ingredient = ingredients.get(i);
 
             if (ingredient != null
-                    && !(draggingIngredient && i == draggedIngredientIndex))  {
+                    && !(draggingIngredient && i == draggedIngredientIndex)) {
+
+                String textureKey = ingredient.toLowerCase().replace(" ", "_");
+
+                // The registered texture key is plural
+                if (textureKey.equals("onion")) {
+                    textureKey = "onions";
+                }
 
                 GameApp.drawTexture(
-                        ingredient.toLowerCase().replace(" ", "_"),
+                        textureKey,
                         startX + i * (INGREDIENT_SIZE + INGREDIENT_GAP),
                         INGREDIENT_Y,
                         INGREDIENT_SIZE,
@@ -1107,6 +1143,7 @@ public class KitchenScreen extends ScalableGameScreen {
 
 
 
+
     private void checkCookingOrder() {
 
         List<String> playerOrder =
@@ -1117,7 +1154,6 @@ public class KitchenScreen extends ScalableGameScreen {
 
         int correctPositions = 0;
 
-        // Count how many ingredients are in the correct positions
         for (int i = 0; i < correctOrder.size(); i++) {
 
             String playerIngredient = playerOrder.get(i);
@@ -1130,25 +1166,23 @@ public class KitchenScreen extends ScalableGameScreen {
             }
         }
 
-        // ALL POSITIONS ARE CORRECT
         if (correctPositions == correctOrder.size()) {
 
             cookingBoardUI.resetReveal();
+
             mealRevealed = true;
+
+            cookingFeedback = "Perfect! You remembered the recipe!";
+
             GameApp.playSound("sfx_reveal");
-
-            cookingFeedback =
-                    "Perfect! You remembered the recipe!";
-
-            TimeOfDay.minigamePlayed();
-            Items.give(Items.SILVER_SPOON);
 
         } else {
 
             GameApp.playSound("sfx_order_bad");
 
             cookingFeedback =
-                    correctPositions + " ingredients are in the correct positions!";
+                    correctPositions +
+                            " ingredients are in the correct positions!";
         }
     }
 
@@ -1169,8 +1203,14 @@ public class KitchenScreen extends ScalableGameScreen {
 
             GameApp.startSpriteRendering();
 
+            String textureKey = ingredient.toLowerCase().replace(" ", "_");
+
+            if (textureKey.equals("onion")) {
+                textureKey = "onions";
+            }
+
             GameApp.drawTexture(
-                    ingredient.toLowerCase().replace(" ", "_"),
+                    textureKey,
                     mouseX - INGREDIENT_SIZE / 2f,
                     mouseY - INGREDIENT_SIZE / 2f,
                     INGREDIENT_SIZE,
