@@ -22,11 +22,13 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
 /**
  * MINIGAME 5 - "Shadow Garden" (Dawon). A Pac-Man style maze.
  * Ageha flies through a hedge maze at night and collects all the pollen. Shadows chase him.
- * The big stars scare the shadows for a few seconds: then Ageha can chase them away.
- * From round 2 there are 2 burgers in the maze: each one gives an extra life.
+ * The ghost girl's shoes lie in the maze. Collect every shoe to clear the round; each shoe also scares
+ * the shadows for a few seconds, so Ageha can chase them away. In round 3 there is one potion: +1 life.
+ * Eat ALL the pollen in every round too, and the hidden memory item (the little red shoes) is yours.
  *
  * 3 rounds, each one harder: a bigger maze, more and faster shadows, shorter star time.
- * 3 lives in every round; game over = try that round again. Clear all 3 rounds to win.
+ * 3 lives in every round; game over = try that round again. Clear all 3 rounds to win (pass);
+ * all the pollen in all 3 rounds as well = the memory item (needed for the true ending).
  *
  * Controls: arrow keys / WASD. A key pressed early is remembered: he turns at the next corner.
  * Esc = back to Bluma (it stays day). Enter after winning = back, the night comes.
@@ -36,7 +38,7 @@ import nl.saxion.gameapp.screens.ScalableGameScreen;
 public class ShadowGarden extends ScalableGameScreen {
 
     // ---------- the maze ----------
-    // One maze per round. # = hedge, . = pollen, o = star, h = burger (+1 life), - = door of the shadow house,
+    // One maze per round. # = hedge, . = pollen, o = shoe (clears the round), h = potion (+1 life), - = door of the shadow house,
     // P = Ageha's start, space = empty. Row 9 is open on both sides: out on the left, back on the right (tunnel).
     // Rows 7-12 (the shadow house in the middle) must stay the same in every maze.
     private static final String[][] MAZES = {
@@ -63,11 +65,11 @@ public class ShadowGarden extends ScalableGameScreen {
                 "###################",
                 "###################"
             },
-            {   // round 2: a bit more corners
+            {   // round 2: more corners, a busier bottom
                 "###################",
-                "#........#........#",
+                "#.................#",
                 "#o###.#######.###o#",
-                "#........h........#",
+                "#.................#",
                 "#.###.#.###.#.###.#",
                 "#.....#.....#.....#",
                 "####.###...###.####",
@@ -78,19 +80,19 @@ public class ShadowGarden extends ScalableGameScreen {
                 "####.#       #.####",
                 "####.# ##### #.####",
                 "#........#........#",
+                "#.###.##.#.##.###.#",
+                "#o..#.........#..o#",
+                "###.#.###P###.#.###",
+                "#.....#.....#.....#",
                 "#.###.#.###.#.###.#",
-                "#o....#..P..#....o#",
-                "#.###.#.###.#.###.#",
-                "#........h........#",
-                "###################",
-                "###################",
+                "#.................#",
                 "###################"
             },
-            {   // round 3: the full maze
+            {   // round 3: the full maze, the busiest bottom, one potion
                 "###################",
                 "#........#........#",
                 "#o##.###.#.###.##o#",
-                "#........h........#",
+                "#.................#",
                 "#.##.#.#####.#.##.#",
                 "#....#...#...#....#",
                 "####.###.#.###.####",
@@ -105,8 +107,8 @@ public class ShadowGarden extends ScalableGameScreen {
                 "#o.#.....P.....#.o#",
                 "##.#.#.#####.#.#.##",
                 "#....#...#...#....#",
-                "#.######.#.######.#",
-                "#........h........#",
+                "#.##.#.#.#.#.#.##.#",
+                "#....#...h...#....#",
                 "###################"
             }
     };
@@ -120,7 +122,7 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final int ROUNDS = 3;
     private static final int[] SHADOWS = {1, 2, 2};                    // how many shadows hunt
     private static final float[] SHADOW_SPEED = {0.6f, 0.66f, 0.72f};  // compared to Ageha
-    private static final float[] SCARED_TIME = {8f, 7f, 6f};           // seconds after a star
+    private static final float[] SCARED_TIME = {8f, 7f, 6f};           // seconds after a shoe
     private static final float[] SCATTER_TIME = {9f, 8f, 7f};          // shadows go to their corner
     private static final float[] CHASE_TIME = {10f, 12f, 14f};         // shadows hunt Ageha
     private static final float[] RELEASE_GAP = {5f, 5f, 5f};           // seconds between shadows leaving the house
@@ -136,7 +138,7 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final String[] SOUNDS = {SND_POLLEN, SND_STAR, SND_BURGER, SND_CHASE, SND_CAUGHT, SND_CLEAR,
             SND_WIN, SND_LOSE, SND_READY};
     private boolean highPollen = false;                  // the pollen blip goes up and down: tik-tok
-    private static final int MAX_LIVES = 5;                    // burgers can't give more than this
+    private static final int MAX_LIVES = 5;                    // potions can't give more than this
 
     // L, R, U, D (grid rows go DOWN, so up = -1)
     private static final int[] DX = {-1, 1, 0, 0};
@@ -145,13 +147,16 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final int NONE = -1, L = 0, R = 1, U = 2, D = 3;
 
     // ---------- states ----------
-    private static final int INTRO = 0, READY = 1, PLAY = 2, DYING = 3, ROUND_CLEAR = 4, WIN = 5, LOSE = 6;
+    private static final int INTRO = 0, READY = 1, PLAY = 2, DYING = 3, ROUND_CLEAR = 4, WIN = 5, LOSE = 6, CHOICE = 7;
     private int state = INTRO;
     private float stateTime = 0;
 
     // ---------- game ----------
     private char[][] grid = new char[H][W];
     private int pollenLeft;
+    private int shoesLeft;
+    private boolean shoesDone;          // every shoe found: the round is passed, the pollen is optional
+    private final boolean[] allPollen = new boolean[3];   // all pollen eaten in that round?
     private int round = 0;               // 0, 1, 2
     private int lives = START_LIVES;
     private int score = 0;
@@ -200,7 +205,7 @@ public class ShadowGarden extends ScalableGameScreen {
     private static final Color TIE_RED = new Color(0xc0283cff);
     private static final Color COLLAR = new Color(0xd8d0dcff);
     private static final Color EYE_GLOW = new Color(0xff4a5aff);
-    private static final int[][] CORNERS = {{17, -1}, {1, -1}, {18, 21}, {0, 21}};
+    private static final int[][] CORNERS = {{17, -1}, {1, 21}, {18, 21}, {0, -1}};   // red: top right, second: bottom left
 
     public ShadowGarden() {
         super(1280, 720);
@@ -274,6 +279,14 @@ public class ShadowGarden extends ScalableGameScreen {
             startRound();
         } else if (state == LOSE && GameApp.isKeyJustPressed(Input.Keys.Y)) {
             retryRound();
+        } else if (state == CHOICE) {
+            if (GameApp.isKeyJustPressed(Input.Keys.C)) {
+                setState(PLAY);                          // keep flying: eat the rest of the pollen
+            } else if (GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
+                endRound();                              // go on without the rest of the pollen
+            }
+        } else if (state == PLAY && shoesDone && GameApp.isKeyJustPressed(Input.Keys.ENTER)) {
+            endRound();                                  // stop collecting: on to the next round
         }
     }
 
@@ -284,12 +297,15 @@ public class ShadowGarden extends ScalableGameScreen {
         round = 0;
         lives = START_LIVES;
         score = 0;
+        java.util.Arrays.fill(allPollen, false);
         buildMaze();
         placeActors();
     }
 
     private void buildMaze() {
         pollenLeft = 0;
+        shoesLeft = 0;
+        shoesDone = false;
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < W; x++) {
                 char c = MAZES[round][y].charAt(x);
@@ -299,7 +315,8 @@ public class ShadowGarden extends ScalableGameScreen {
                     c = ' ';
                 }
                 grid[y][x] = c;
-                if (c == '.' || c == 'o') pollenLeft++;
+                if (c == '.') pollenLeft++;
+                if (c == 'o') shoesLeft++;
             }
         }
     }
@@ -392,7 +409,9 @@ public class ShadowGarden extends ScalableGameScreen {
         }
         if (state == DYING) {
             if (stateTime > 1.4f) {
-                if (lives <= 0) {
+                if (lives <= 0 && shoesDone) {
+                    endRound();                          // the shoes were found: the round still counts
+                } else if (lives <= 0) {
                     setState(LOSE);
                 } else {
                     placeActors();
@@ -401,14 +420,15 @@ public class ShadowGarden extends ScalableGameScreen {
             }
             return;
         }
+        if (state == CHOICE) return;                     // waiting for the player's choice
         if (state == ROUND_CLEAR) {
             if (stateTime > 2f) {
                 round++;
                 if (round >= ROUNDS) {
                     round = ROUNDS - 1;
                     setState(WIN);
-                    TimeOfDay.minigamePlayed();          // won: back in the hall the night comes
-                    Items.give(Items.RED_SHOES);         // memory item: shown back in the main hall
+                    TimeOfDay.minigamePlayed();          // won (passed): back in the hall the night comes
+                    if (gotHiddenItem()) Items.give(Items.RED_SHOES);   // all pollen in every round: memory item
                 } else {
                     lives = START_LIVES;             // every round starts with 3 lives again
                     scoreAtRoundStart = score;
@@ -506,7 +526,8 @@ public class ShadowGarden extends ScalableGameScreen {
             sound(SND_POLLEN, 0.22f, highPollen ? 1.12f : 1f);
             score += 10;
             pollenLeft--;
-        } else if (c == 'h') {                    // burger: one extra life (not needed to clear the round)
+            if (shoesDone && pollenLeft <= 0) endRound();   // the last pollen after all the shoes
+        } else if (c == 'h') {                    // potion: one extra life (not needed to clear the round)
             grid[y][x] = ' ';
             if (lives < MAX_LIVES) lives++;
             sound(SND_BURGER, 0.6f, 1f);
@@ -514,7 +535,7 @@ public class ShadowGarden extends ScalableGameScreen {
         } else if (c == 'o') {
             grid[y][x] = ' ';
             score += 50;
-            pollenLeft--;
+            shoesLeft--;
             scared = SCARED_TIME[round];
             sound(SND_STAR, 0.6f, 1f);
             eatenInARow = 0;
@@ -525,7 +546,23 @@ public class ShadowGarden extends ScalableGameScreen {
                 }
             }
         }
-        if (pollenLeft <= 0) setState(ROUND_CLEAR);
+        if (c == 'o' && shoesLeft <= 0) {         // every shoe found: the round is passed
+            shoesDone = true;
+            if (pollenLeft <= 0) endRound();         // the pollen was already gone too
+            else setState(CHOICE);                   // next round, or stay for the rest of the pollen?
+        }
+    }
+
+    /** Ends the round (the shoes are found); it counts for the hidden item only if all the pollen is gone. */
+    private void endRound() {
+        allPollen[round] = pollenLeft <= 0;
+        setState(ROUND_CLEAR);
+    }
+
+    /** The hidden memory item: every round cleared with all the pollen eaten. */
+    private boolean gotHiddenItem() {
+        for (boolean b : allPollen) if (!b) return false;
+        return true;
     }
 
     // =====================================================================================
@@ -753,11 +790,11 @@ public class ShadowGarden extends ScalableGameScreen {
             drawCentered(textFont, "ROUND " + (round + 1), wx(9.5f), wy(11.3f));
         } else if (state == ROUND_CLEAR) {
             textFont.setColor(PINK);
-            drawCentered(textFont, round + 1 >= ROUNDS ? "ALL CLEAR!" : "ROUND CLEAR", wx(9.5f), wy(11.3f));
+            drawCentered(textFont, allPollen[round] ? "ALL POLLEN!" : (round + 1 >= ROUNDS ? "ALL CLEAR!" : "ROUND CLEAR"), wx(9.5f), wy(11.3f));
         }
         GameApp.endSpriteRendering();
 
-        if (state == INTRO || state == WIN || state == LOSE) drawOverlay();
+        if (state == INTRO || state == WIN || state == LOSE || state == CHOICE) drawOverlay();
         GameApp.disableTransparency();
     }
 
@@ -788,9 +825,9 @@ public class ShadowGarden extends ScalableGameScreen {
                     sr.setColor(POLLEN);
                     sr.circle(px + T / 2, py + T / 2, 3.5f, 10);
                 } else if (c == 'o') {
-                    drawStar(sr, px + T / 2, py + T / 2);
+                    drawShoe(sr, px + T / 2, py + T / 2);
                 } else if (c == 'h') {
-                    drawBurger(sr, px + T / 2, py + T / 2);
+                    drawPotion(sr, px + T / 2, py + T / 2);
                 }
             }
         }
@@ -801,7 +838,43 @@ public class ShadowGarden extends ScalableGameScreen {
         return grid[y][x] == '#';
     }
 
-    /** The big pickup: a glowing yellow star that turns slowly. */
+    /** The big pickup: one of the ghost girl's little red shoes, glowing softly. */
+    private void drawShoe(ShapeRenderer sr, float cx, float cy) {
+        float s = 1 + (float) Math.sin(time * 5) * 0.12f;
+        cy += (float) Math.sin(time * 3) * 1.5f;
+        sr.setColor(HEART_RED.r, HEART_RED.g, HEART_RED.b, 0.22f);
+        sr.circle(cx, cy, 15 * s, 20);
+        sr.setColor(TIE_RED);
+        sr.rect(cx - 9 * s, cy - 6 * s, 18 * s, 6 * s);               // sole and front
+        sr.circle(cx + 7 * s, cy - 3 * s, 4 * s, 12);                 // round toe
+        sr.rect(cx - 9 * s, cy - 6 * s, 6 * s, 12 * s);               // heel and back
+        sr.setColor(HEART_RED);
+        sr.rect(cx - 3 * s, cy + 1 * s, 9 * s, 2 * s);                // strap
+        sr.setColor(MOON);
+        sr.circle(cx + 5 * s, cy + 2 * s, 1.6f * s, 8);               // buckle
+        sr.rect(cx - 8 * s, cy + 3 * s, 3 * s, 1.5f * s);             // shine
+    }
+
+    /** Extra life: a small potion bottle that bobs up and down. */
+    private void drawPotion(ShapeRenderer sr, float cx, float cy) {
+        cy += (float) Math.sin(time * 4) * 2;
+        sr.setColor(0, 0, 0, 0.3f);
+        sr.ellipse(cx - 9, cy - 15, 18, 5);
+        sr.setColor(PINK.r, PINK.g, PINK.b, 0.25f);
+        sr.circle(cx, cy - 3, 13, 20);                                // glow
+        sr.setColor(INK);
+        sr.circle(cx, cy - 4, 9, 20);                                 // glass
+        sr.setColor(HEART_RED);
+        sr.circle(cx, cy - 5, 7, 20);                                 // red drink
+        sr.setColor(INK);
+        sr.rect(cx - 3, cy + 4, 6, 6);                                // neck
+        sr.setColor(PATTY);
+        sr.rect(cx - 4, cy + 9, 8, 4);                                // cork
+        sr.setColor(MOON);
+        sr.circle(cx - 3, cy - 2, 1.8f, 8);                           // shine
+    }
+
+    /** (Not used any more: the shoes took the stars' place.) */
     private void drawStar(ShapeRenderer sr, float cx, float cy) {
         float s = 1 + (float) Math.sin(time * 5) * 0.15f;
         sr.setColor(STAR.r, STAR.g, STAR.b, 0.2f);
@@ -964,19 +1037,23 @@ public class ShadowGarden extends ScalableGameScreen {
         textFont.draw(GameApp.getSpriteBatch(), "Score " + score, left, 480);
         textFont.draw(GameApp.getSpriteBatch(), "Lives", left, 440);      // the hearts are drawn in drawHearts
         textFont.setColor(DIM);
-        textFont.draw(GameApp.getSpriteBatch(), "Pollen " + pollenLeft, left, 400);
+        textFont.draw(GameApp.getSpriteBatch(), "Shoes " + shoesLeft + "   Pollen " + pollenLeft, left, 400);
         if (scared > 0 && state == PLAY) {
             textFont.setColor(STAR);
-            textFont.draw(GameApp.getSpriteBatch(), "Star " + (int) Math.ceil(scared) + "s", left, 360);
+            textFont.draw(GameApp.getSpriteBatch(), "Scared " + (int) Math.ceil(scared) + "s", left, 360);
+        }
+        if (shoesDone && state == PLAY) {
+            textFont.setColor(PINK);
+            textFont.draw(GameApp.getSpriteBatch(), "[Enter] next round", left, 320);
         }
 
         smallFont.setColor(DIM);
-        String[] help = {"Arrows / WASD", "  fly", "Star", "  scare the shadows", "Burger", "  +1 life", "Esc", "  back to Bluma"};
+        String[] help = {"Arrows / WASD", "  fly", "Shoe", "  find all to clear", "  scares the shadows", "Potion", "  +1 life", "Esc", "  back to Bluma"};
         for (int i = 0; i < help.length; i++) {
             smallFont.draw(GameApp.getSpriteBatch(), help[i], right, 640 - i * 28);
         }
         smallFont.setColor(INK);
-        smallFont.draw(GameApp.getSpriteBatch(), "Shadows: " + SHADOWS[round], right, 400);
+        smallFont.draw(GameApp.getSpriteBatch(), "Shadows: " + SHADOWS[round], right, 370);
     }
 
     private void drawOverlay() {
@@ -992,17 +1069,30 @@ public class ShadowGarden extends ScalableGameScreen {
             titleFont.setColor(PINK);
             drawCentered(titleFont, "Shadow Garden", cx, 520);
             textFont.setColor(INK);
-            drawCentered(textFont, "Collect all the pollen in the maze.", cx, 430);
-            drawCentered(textFont, "Shadows hunt you. A star scares them:", cx, 390);
-            drawCentered(textFont, "then you can chase them away.", cx, 355);
-            drawCentered(textFont, "3 rounds, 3 lives in every round. A burger gives +1 life.", cx, 305);
+            drawCentered(textFont, "The shadows took the ghost girl's shoes into the garden.", cx, 440);
+            drawCentered(textFont, "Find every shoe to clear a round. A shoe scares the shadows:", cx, 400);
+            drawCentered(textFont, "then you can chase them away.", cx, 365);
+            drawCentered(textFont, "Eat ALL the pollen in every round for a hidden memory.", cx, 325);
+            drawCentered(textFont, "3 rounds, 3 lives in every round. A potion gives +1 life.", cx, 285);
             textFont.setColor(PINK);
             drawCentered(textFont, "Press [Y] to start", cx, 230);
+        } else if (state == CHOICE) {
+            titleFont.setColor(PINK);
+            drawCentered(titleFont, "All shoes found!", cx, 470);
+            textFont.setColor(INK);
+            drawCentered(textFont, pollenLeft + " pollen left in the garden.", cx, 410);
+            drawCentered(textFont, "Eat it all in every round for a hidden memory.", cx, 375);
+            textFont.setColor(PINK);
+            drawCentered(textFont, "[C] keep collecting      [Enter] next round", cx, 300);
         } else if (state == WIN) {
             titleFont.setColor(PINK);
             drawCentered(titleFont, "You Win", cx, 460);
             textFont.setColor(PINK);
-            drawCentered(textFont, "In the middle of the garden: a pair of little red shoes.", cx, 405);
+            if (gotHiddenItem()) {
+                drawCentered(textFont, "Every shoe found, every flower clean: the little red shoes are yours.", cx, 405);
+            } else {
+                drawCentered(textFont, "You found all her shoes. Some pollen was left behind...", cx, 405);
+            }
             textFont.setColor(INK);
             drawCentered(textFont, "Score " + score, cx, 370);
             drawCentered(textFont, "Press [Enter] to go back", cx, 300);
