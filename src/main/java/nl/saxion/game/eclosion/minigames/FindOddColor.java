@@ -13,15 +13,24 @@ import nl.saxion.game.eclosion.save.SaveSystem;
 import nl.saxion.game.eclosion.ui.PixelFont;
 import nl.saxion.gameapp.GameApp;
 import nl.saxion.gameapp.screens.ScalableGameScreen;
+import nl.saxion.game.eclosion.audio.Bgm;
+import nl.saxion.game.eclosion.audio.Sfx;
 
 /**
  * MINIGAME 2 - "Find the odd colour" (made by Giang, branch Giang).
- * Ageha walks into the library; E at the gold spot on the table starts the game. 9 circles on the floor, one has a
- * slightly different colour; walk onto it and stand still for 1 second to choose it. 10 rounds, 7 seconds each.
+ * Ageha walks into the library; pressing E at the gold spot on the table starts the game.
  *
- * Added when it was merged into the game (the rest is Giang's): started from Bluma in the main hall and goes back
- * there - Esc goes back (before winning it stays day), Enter after winning goes back and the night comes (the
- * evening curtain); the play time counts here too; every time it opens Ageha walks in again.
+ * Gameplay:
+ * - 9 circles appear on the floor and continuously shift random decoy colours at an increasing speed each round.
+ * - Walking onto a circle reveals its true colour; one circle has a slightly different shade (the difference shrinks
+ *   each round). Stand still on a circle for 1 second to lock in your choice.
+ * - Each round lasts 15 seconds. Finding the odd circle awards 200 points; reaching 1500 points wins the game and
+ *   grants the Bookmark item. Choosing a wrong circle disables it and costs 1 life (3 lives total).
+ *
+ * Room & Flow:
+ * - Esc returns to the main hall (if not won yet, it stays day). Enter after winning returns to the main hall and
+ *   advances the time of day to night (evening curtain). Play time is tracked here, and Ageha walks in again
+ *   each time the screen opens.
  */
 public class FindOddColor extends ScalableGameScreen {
     // Initialize AgehaWalker (98 = character height in world units)
@@ -64,13 +73,22 @@ public class FindOddColor extends ScalableGameScreen {
     int diff = 60;
     int state = 4;
     private float countdown;
-    int maxRound = 10;
     int round;
     private float previewTimer;
-    private static final float CHOOSE_TIME = 1f;   // standing still for 1s selects the circle
+    private static final float chooseTime = 1f;   // standing still for 1s selects the circle
     int standingOn = -1;
     float standTime = 0;
     boolean isCompleted = false;
+    int targetScore = 1500;
+    int maxLives = 3;
+    int live = maxLives;
+    float changeTimer;
+    float changeInterval;
+    boolean[] wrongCircle = new boolean[9];
+    int revealRadius = 38;
+    public static final String audioRoom = "audio/minigame2/find_odd_library.ogg";
+    public static final String audioPlaying = "audio/minigame2/find_odd_color.ogg";
+    public static final String audioResult = "audio/minigame2/find_odd_rule.ogg";
 
     public FindOddColor() {
         super(1280, 720);
@@ -92,18 +110,16 @@ public class FindOddColor extends ScalableGameScreen {
 
     @Override
     public void show() {
-        state = 4;                                    // every time: Ageha walks into the library
-        agehaComeIn.stop();
+        Bgm.play(audioRoom, 0.45f);
+        state = 4;
         agehaComeIn.loadSprites();
         agehaComeIn.placeFeetAt(675, 135, "up");
         agehaPlaying.placeFeetAt(320, 135, "right");
-
         GameApp.addTexture("library_intro", "textures/Background/Library/library_intro.png");
         GameApp.addTexture("library_game", "textures/Background/Library/library.png");
         GameApp.addTexture("library_while_playing", "textures/Background/Library/library_while_playing.jpeg");
-        // the game's pixel font in world sizes (the same size in a window and in fullscreen)
-        GameApp.addFont("rule", PixelFont.make(22));
-        GameApp.addFont("score", PixelFont.make(30));
+        GameApp.addFont("rule", PixelFont.make(20));
+        GameApp.addFont("score", PixelFont.make(25));
         GameApp.addFont("title", PixelFont.make(40));
         GameApp.addColor("black", Color.BLACK);
         GameApp.addColor("gold", Color.GOLD);
@@ -125,8 +141,9 @@ public class FindOddColor extends ScalableGameScreen {
             GameApp.startSpriteRendering();
             GameApp.drawTexture("library_intro", 0, 0, getWorldWidth(), getWorldHeight());
             GameApp.drawText("title", "Rule", 600, 460, "black");
-            GameApp.drawText("rule", "Find the circle with a different color", 435, 400, "black");
-            GameApp.drawText("rule", "10 rounds - 7 seconds per round", 480, 350, "black");
+            GameApp.drawText("rule", "Step on a circle to reveal its real color", 435, 405, "black");
+            GameApp.drawText("rule", "Stand still 1s to choose - 15s per round", 450, 360, "black");
+            GameApp.drawText("rule", "Reach 1500 points to win (3 lives)", 460, 315, "black");
             GameApp.drawText("rule", "Press [Y] to start ", 540, 255, "black");
             GameApp.endSpriteRendering();
 
@@ -135,6 +152,8 @@ public class FindOddColor extends ScalableGameScreen {
                 round = 0;
                 diff = 60;
                 score = 0;
+                live = maxLives;
+                Bgm.play(audioPlaying,0.45f);
                 agehaPlaying.placeFeetAt(320, 135, "right");
                 agehaPlaying.stop();
                 newRound();
@@ -146,24 +165,35 @@ public class FindOddColor extends ScalableGameScreen {
 
             GameApp.startSpriteRendering();
             GameApp.drawTexture("library_while_playing", 0, 0, getWorldWidth(), getWorldHeight());
-            GameApp.drawText("score", "Score:" + score, 855, 275, "black");
+            GameApp.drawText("score", "Score:" + score, 855, 300, "black");
+            GameApp.drawText("score", "Lives:" + live, 855, 275, "black");
+            GameApp.drawText("score", "Time:" + (int) Math.ceil(Math.max(0, countdown)), 855, 242, "black");
             GameApp.endSpriteRendering();
 
             GameApp.enableTransparency();
             GameApp.startShapeRenderingFilled();
+            GameApp.getShapeRenderer().setColor(1f, 1f, 1f, 0.25f);
+            GameApp.getShapeRenderer().circle(agehaPlaying.feetX(), agehaPlaying.feetY(), revealRadius);
             if (standingOn >= 0 && standTime > 0) {
-                float degrees = 360f * Math.min(1f, standTime / CHOOSE_TIME);
+                float degrees = 360f * Math.min(1f, standTime / chooseTime);
                 GameApp.getShapeRenderer().setColor(1f, 1f, 1f, 0.9f);
                 GameApp.getShapeRenderer().arc(circleX[standingOn], circleY[standingOn],
                         radius + 7, 270 - degrees, degrees, 48);
             }
+            int revealed = circleUnderFeet();
             for (int i = 0; i < 9; i++) {
                 if (previewTimer > 0) {
                     GameApp.drawCircle(circleX[i], circleY[i], radius, "white");
-                } else if (i == oddCircle) {
-                    GameApp.drawCircle(circleX[i], circleY[i], radius, "odd");
+                } else if (wrongCircle[i]) {
+                    GameApp.drawCircle(circleX[i], circleY[i], radius, "black");
+                } else if (i == revealed) {
+                    if (i == oddCircle) {
+                        GameApp.drawCircle(circleX[i], circleY[i], radius, "odd");
+                    } else {
+                        GameApp.drawCircle(circleX[i], circleY[i], radius, "normal");
+                    }
                 } else {
-                    GameApp.drawCircle(circleX[i], circleY[i], radius, "normal");
+                    GameApp.drawCircle(circleX[i], circleY[i], radius, "fake" + i);
                 }
             }
             GameApp.endShapeRendering();
@@ -181,11 +211,17 @@ public class FindOddColor extends ScalableGameScreen {
                     state = 3;
                     return;
                 }
+                changeTimer -= delta;
+                if (changeTimer <= 0) {
+                    shuffleColors();
+                    changeTimer = changeInterval;
+                }
                 chooseByStanding(delta);
             }
 
             // Victory screen
         } else if (state == 2) {
+            Bgm.play(audioResult,0.45f);
             GameApp.startSpriteRendering();
             GameApp.drawTexture("library_intro", 0, 0, getWorldWidth(), getWorldHeight());
             GameApp.drawText("title", "You Win", 565, 400, "black");
@@ -199,6 +235,7 @@ public class FindOddColor extends ScalableGameScreen {
 
             // Game over screen
         } else if (state == 3) {
+            Bgm.play(audioResult,0.45f);
             GameApp.startSpriteRendering();
             GameApp.drawTexture("library_intro", 0, 0, getWorldWidth(), getWorldHeight());
             GameApp.drawText("title", "Game Over", 545, 400, "black");
@@ -206,10 +243,12 @@ public class FindOddColor extends ScalableGameScreen {
             GameApp.endSpriteRendering();
 
             if (GameApp.isKeyJustPressed(Input.Keys.Y)) {
+                Bgm.play(audioPlaying,0.45f);
                 diff = 60;
                 state = 1;
                 round = 0;
                 score = 0;
+                live = maxLives;
                 agehaPlaying.placeFeetAt(320, 135, "right");
                 agehaPlaying.stop();
                 newRound();
@@ -217,6 +256,7 @@ public class FindOddColor extends ScalableGameScreen {
 
             // Normal library exploration room
         } else if (state == 4) {
+            Bgm.play(audioRoom,0.45f);
             agehaComeIn.update(delta, normalMap);
 
             GameApp.startSpriteRendering();
@@ -244,6 +284,9 @@ public class FindOddColor extends ScalableGameScreen {
 
     public int circleUnderFeet() {
         for (int i = 0; i < 9; i++) {
+            if (wrongCircle[i]) {
+                continue;
+            }
             if (GameApp.pointInCircle(agehaPlaying.feetX(), agehaPlaying.feetY(),
                     circleX[i], circleY[i], radius)) {
                 return i;
@@ -264,7 +307,7 @@ public class FindOddColor extends ScalableGameScreen {
             standTime = 0;
         }
         standTime += delta;
-        if (standTime >= CHOOSE_TIME) {
+        if (standTime >= chooseTime) {
             choose(under);
         }
     }
@@ -275,23 +318,37 @@ public class FindOddColor extends ScalableGameScreen {
         if (circle == oddCircle) {
             diff = Math.max(5, diff - 5);
             round++;
-            score++;
-            if (round >= maxRound) {
+            score = score + 200;
+            if (score >= targetScore) {
                 isCompleted = true;
                 state = 2;
-                TimeOfDay.minigamePlayed();           // won: back in the hall the night comes (also when he leaves with Esc)
-                Items.give(Items.BOOKMARK);           // memory item: shown back in the main hall
+                TimeOfDay.minigamePlayed();
+                Items.give(Items.BOOKMARK);
             } else {
                 newRound();
             }
         } else {
-            state = 3;
+            wrongCircle[circle] = true;
+            live--;
+            if (live <= 0) {
+                state = 3;
+            }
+        }
+    }
+
+    public void shuffleColors() {
+        for (int i = 0; i < 9; i++) {
+            GameApp.addColor("fake" + i,
+                    GameApp.randomInt(40, 220),
+                    GameApp.randomInt(40, 220),
+                    GameApp.randomInt(40, 220)
+            );
         }
     }
 
     public void newRound() {
         previewTimer = 1f;
-        countdown = 7f;
+        countdown = 15f;
         standingOn = -1;
         standTime = 0;
         oddCircle = GameApp.randomInt(0, 9);
@@ -300,12 +357,17 @@ public class FindOddColor extends ScalableGameScreen {
         b = GameApp.randomInt(40, 200);
         GameApp.addColor("odd", Math.min(255, r + diff), Math.min(255, g + diff), Math.min(255, b + diff));
         GameApp.addColor("normal", r, g, b);
+        changeInterval = Math.max(0.20f, 1.4f - round * 0.18f);
+        changeTimer = changeInterval;
+        shuffleColors();
+        for (int i = 0; i < 9; i++) {
+            wrongCircle[i] = false;
+        }
     }
 
     @Override
     public void hide() {
         agehaComeIn.disposeSprites();
-
         GameApp.disposeFont("score");
         GameApp.disposeFont("rule");
         GameApp.disposeFont("title");
